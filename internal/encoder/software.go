@@ -47,6 +47,10 @@ type softwareEncoder struct {
 	// integer-preset encoders — their slider is the curated control.
 	presets []string
 	tunes   []string
+	// dropAlpha pins an opaque pixel format for sources with an alpha
+	// channel. Needed when ffmpeg advertises alpha formats the encoder
+	// library may not support, because negotiation prefers them.
+	dropAlpha bool
 	// rateControlModes lists the modes exposed by the UI dropdown.
 	rateControlModes   []RateControl
 	defaultRateControl RateControl
@@ -91,8 +95,8 @@ func (e *softwareEncoder) Tunes() []string       { return e.tunes }
 // VideoFilter returns the filter chain for software encoders. When
 // scaling is requested a scale= filter is emitted; when frame-rate
 // conversion is requested an fps= filter is prepended. There is no
-// hw upload or pixel-format conversion because software encoders consume
-// software frames.
+// hw upload because software encoders consume software frames, and the
+// source pixel format passes through except where dropAlpha applies.
 func (e *softwareEncoder) VideoFilter(v model.VideoSettings, media model.MediaInfo) (string, error) {
 	filters, err := appendFrameRateFilter(v)
 	if err != nil {
@@ -101,6 +105,9 @@ func (e *softwareEncoder) VideoFilter(v model.VideoSettings, media model.MediaIn
 	width, height, scale := targetDimensions(v, media)
 	if scale {
 		filters = append(filters, scalePart(width, height, v.KeepAspectRatio))
+	}
+	if stream, ok := media.PrimaryVideo(); ok && e.dropAlpha && pixelFormatHasAlpha(stream.PixelFormat) {
+		filters = append(filters, "format="+opaquePixelFormat(stream.PixelFormat))
 	}
 	return strings.Join(filters, ","), nil
 }
@@ -183,6 +190,9 @@ func softwareVideoEncoders() []Encoder {
 			// though older x265 CLI builds do not list it.
 			presets: x264Presets,
 			tunes:   []string{"psnr", "ssim", "grain", "fastdecode", "animation", "zerolatency"},
+			// ffmpeg offers yuva420p to every libx265 build, but one
+			// without alpha-layer support then fails to open.
+			dropAlpha: true,
 			// libx265 supports CRF only — matches prior behaviour.
 			rateControlModes:   []RateControl{RCCRF},
 			defaultRateControl: RCCRF,

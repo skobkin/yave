@@ -543,3 +543,41 @@ func TestSoftwareVideoBuildArgsParityWithCommandTests(t *testing.T) {
 		}
 	})
 }
+
+// ffmpeg's libx265 wrapper advertises yuva420p, so an alpha source
+// negotiates it and the encoder then fails to open on libx265 builds
+// without alpha-layer support. The chain must pin an opaque format.
+func TestLibx265VideoFilterDropsAlpha(t *testing.T) {
+	const scale = "scale=w=1280:h=608:force_original_aspect_ratio=decrease:force_divisible_by=2"
+	scaled := model.VideoSettings{
+		FrameRateMode: "convert", FrameRate: "24",
+		MaxWidth: 1280, MaxHeight: 720, KeepAspectRatio: true, PreventUpscaling: true,
+	}
+	tests := []struct {
+		name, encoder, pixelFormat string
+		settings                   model.VideoSettings
+		want                       string
+	}{
+		{"animated webp", "libx265", "argb", scaled, "fps=24," + scale + ",format=yuv420p"},
+		{"no other filters", "libx265", "yuva420p", model.VideoSettings{}, "format=yuv420p"},
+		{"10-bit alpha keeps depth", "libx265", "yuva444p10le", model.VideoSettings{}, "format=yuv420p10le"},
+		{"12-bit alpha keeps depth", "libx265", "yuva444p12le", model.VideoSettings{}, "format=yuv420p12le"},
+		{"16-bit alpha is capped at 12", "libx265", "gbrap16le", model.VideoSettings{}, "format=yuv420p12le"},
+		{"opaque source passes through", "libx265", "yuv420p10le", model.VideoSettings{}, ""},
+		{"opaque rgb passes through", "libx265", "gbrp", model.VideoSettings{}, ""},
+		{"unknown format passes through", "libx265", "", model.VideoSettings{}, ""},
+		{"libx264 never negotiates alpha", "libx264", "argb", model.VideoSettings{}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			media := model.MediaInfo{VideoStreams: []model.VideoStream{{Width: 1680, Height: 800, PixelFormat: tt.pixelFormat}}}
+			got, err := findVideo(t, tt.encoder).VideoFilter(tt.settings, media)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Errorf("VideoFilter = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

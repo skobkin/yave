@@ -156,6 +156,37 @@ func PixelFormatBitDepth(format string) int {
 	return 8
 }
 
+// alphaPixelFormatMarkers are the name fragments of ffmpeg pixel
+// formats that carry an alpha channel (pal8 has an alpha palette).
+var alphaPixelFormatMarkers = []string{
+	"yuva", "rgba", "argb", "abgr", "bgra", "gbrap",
+	"ya8", "ya16", "yaf", "ayuv", "vuya", "uyva", "pal8",
+}
+
+// pixelFormatHasAlpha reports whether an ffprobe pixel format name
+// carries an alpha channel. Unrecognized names report false.
+func pixelFormatHasAlpha(format string) bool {
+	f := strings.ToLower(strings.TrimSpace(format))
+	for _, marker := range alphaPixelFormatMarkers {
+		if strings.Contains(f, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// opaquePixelFormat returns the 4:2:0 format without alpha that keeps
+// the source's bit depth, capped at the 12 bits HEVC encoders accept.
+func opaquePixelFormat(format string) string {
+	switch depth := PixelFormatBitDepth(format); {
+	case depth >= 12:
+		return "yuv420p12le"
+	case depth >= 9:
+		return "yuv420p10le"
+	}
+	return "yuv420p"
+}
+
 // sourceTenBit reports whether the source's primary video stream is
 // 10-bit or deeper — the depths the p010 upload chain serves. A source
 // without probe metadata resolves to 8-bit, failing open to the
