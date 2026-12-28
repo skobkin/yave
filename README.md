@@ -59,11 +59,12 @@ go build -o yave ./cmd/yave
 ./yave
 ```
 
-An input file can be supplied as the first argument or dropped onto the
-application window:
+Input files can be passed as arguments or dropped onto the application window;
+two or more make a [queue](#converting-several-files):
 
 ```bash
 ./yave /path/to/video.mkv
+./yave /path/to/first.mkv /path/to/second.mkv
 ```
 
 ## Profiles and settings
@@ -82,6 +83,45 @@ installed when no profile configuration exists.
 YAVE validates saved profiles against the encoders reported by the current
 FFmpeg build. Unavailable or incompatible settings remain editable, but
 conversion cannot start until validation errors are resolved.
+
+## Converting several files
+
+Dropping or passing two or more files makes a queue, listed on the Input tab,
+and **Start** then converts its pending files one at a time with the current
+profile. While the queue exists, a further drop, **Browse…**, **Recent** or a
+typed path adds to it, also during a run, and clicking a row shows that file's
+media information and command. Folders are skipped. When several files are
+dropped, those that the open dialog would not list, such as subtitle files, are
+left out too unless **All files** is checked; arguments are not filtered.
+
+Each row shows whether its file is pending, converting, done, failed or
+skipped, with the output or the reason. **Skip** leaves out a pending file or
+stops the one being converted, and the queue goes on. **Remove** takes a file
+off the list (not the one being converted), and **Clear** empties the list
+between runs. A failed file does not stop the queue unless **Stop on first
+error** is checked (off by default and not remembered).
+
+The profile and FFmpeg settings are taken as they are when you press Start.
+Every pending file is checked first: one that cannot be converted says why in
+its row, and if none can, the run does not start. If outputs already exist, one
+question covers all of them before the first conversion (**Overwrite**,
+**Auto-rename**, **Skip those files** or **Cancel**), so the run needs no
+further answers. Overwriting never applies to:
+
+- another file in the queue, or an output the queue made from another file:
+  the new output gets a numbered name instead;
+- a file the question did not name, or one that changed after you were asked:
+  its conversion is skipped, or renamed if you chose Auto-rename. A file that
+  appears or changes while the conversion is running is kept, and that
+  conversion fails.
+
+**Cancel** stops the whole queue. The interrupted file and those after it stay
+pending, so Start resumes with them. To convert a finished, failed or skipped
+file again, add it again.
+
+Trimming is unavailable while files are queued. The whole run writes one log,
+with a header for each file, and one notification reports the result. The queue
+is not saved when YAVE quits.
 
 ## Update checks
 

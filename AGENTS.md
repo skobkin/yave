@@ -12,6 +12,7 @@
 - `internal/validation`: profile, source stream, encoder, and container compatibility checks.
 - `internal/analysis`: background media analyses for the Trim tab (scene-cut detection) run through the configured FFmpeg, with cancellation and no GUI dependency.
 - `internal/transcode`: FFmpeg process execution, progress parsing, logging, and cancellation.
+- `internal/queue`: the list of queued files and their statuses, converted one at a time with skip and cancel; the conversion itself is injected, and there is no GUI dependency.
 - `internal/updates`: Forgejo release checks via go4updates; periodic and manual update verification.
 - `internal/relaunch`: resolves the running executable at startup and starts it again after a self-update.
 - `internal/filelock`: non-blocking file lock between running copies; guards self-update installs and cleanup.
