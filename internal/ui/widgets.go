@@ -33,13 +33,14 @@ func (c *Controller) createWidgets() {
 	c.detectActivity.Hide()
 	c.inputEntry = widget.NewEntry()
 	c.inputEntry.SetPlaceHolder("Select or drop a video file")
-	c.inputEntry.OnSubmitted = c.setInput
+	c.inputEntry.OnSubmitted = func(path string) { c.openInputs([]string{strings.TrimSpace(path)}, false) }
 	// An edited-but-unsubmitted path gates Start (see startBlockReason).
 	c.inputEntry.OnChanged = func(string) { c.refresh() }
 	c.mediaInfo = newInfoPanel()
 	c.copyMediaInfo = newTipButton(c.tips, theme.ContentCopyIcon(), "Copy full media information",
 		func() { fyne.CurrentApp().Clipboard().SetContent(c.mediaInfoCopy) })
 	c.setMediaEmpty()
+	c.buildQueuePanel()
 
 	c.profile = widget.NewSelect(c.profileNames(), func(name string) {
 		c.switchProfile(name)

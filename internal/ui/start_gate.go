@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	"fyne.io/fyne/v2/widget"
 
+	"git.skobk.in/skobkin/yave/internal/queue"
 	"git.skobk.in/skobkin/yave/internal/validation"
 )
 
@@ -34,12 +36,29 @@ func startBlockReason(inputPath, entryText string, inspecting, ffmpegDetected bo
 	return ""
 }
 
+// queueBlockReason is startBlockReason for a queue: it needs a pending file,
+// FFmpeg and valid numbers. The path entry and the file selected in the list
+// do not matter, each file being checked when its turn comes.
+func queueBlockReason(items []queue.Item, ffmpegDetected bool, fieldProblems []string) string {
+	switch {
+	case !slices.ContainsFunc(items, func(item queue.Item) bool { return item.Status == queue.StatusPending }):
+		return "No pending files in the queue"
+	case !ffmpegDetected:
+		return "FFmpeg not detected"
+	case len(fieldProblems) > 0:
+		return fieldProblems[0]
+	}
+	return ""
+}
+
 // numericFieldProblems lists the numeric entries whose text is not a whole
 // number. atoi would turn such text into 0, which means "no limit" or
 // "default", so a typo like "720p" must block the run instead.
 func (c *Controller) numericFieldProblems() []string {
 	// Fields of an excluded video stream are neither validated nor used.
-	if c.includeVideo != nil && !c.includeVideo.Checked {
+	// A queue follows the saved choice: the checkbox shows what the file
+	// selected in the list allows.
+	if c.includeVideo != nil && !c.includeVideo.Checked && (!c.queueActive() || !c.userIncludeVideo) {
 		return nil
 	}
 	var problems []string

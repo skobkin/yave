@@ -64,9 +64,14 @@ func (c *Controller) refresh() {
 			c.renderExportPreview(p, resolved)
 		}
 	}
+	queued := c.queue.Items()
 	// Trim availability follows the input: no file or an unknown
-	// duration leaves trimming off until inspection completes.
+	// duration leaves trimming off until inspection completes. A queue
+	// has no single file to cut.
 	reason := trimUnavailableReason(c.inputPath, c.inspecting, c.media)
+	if len(queued) > 0 {
+		reason = "Trimming is unavailable while files are queued"
+	}
 	setStatusLabel(c.trimHint, reason)
 	if reason == "" {
 		c.trimEnable.Enable()
@@ -90,7 +95,13 @@ func (c *Controller) refresh() {
 	c.updateStreamIncludeControls()
 	c.updateDefaultMarker()
 	c.updateProfileDirtyMarker()
-	startReason := startBlockReason(c.inputPath, c.inputEntry.Text, c.inspecting, c.caps.FFmpegPath != "", c.numericFieldProblems())
+	c.updateQueuePanel(queued)
+	var startReason string
+	if len(queued) > 0 {
+		startReason = queueBlockReason(queued, c.caps.FFmpegPath != "", c.numericFieldProblems())
+	} else {
+		startReason = startBlockReason(c.inputPath, c.inputEntry.Text, c.inspecting, c.caps.FFmpegPath != "", c.numericFieldProblems())
+	}
 	c.startHint.SetText(startReason)
 	if c.runControl == nil && startReason == "" {
 		c.start.Enable()
@@ -104,6 +115,10 @@ func (c *Controller) refresh() {
 }
 
 func (c *Controller) startConversion() {
+	if c.queueActive() {
+		c.startQueue()
+		return
+	}
 	p := c.withStreamOverrides(c.profileFromWidgets())
 	trimEncoder, trimAudio := trimValidationInputs(p)
 	// A multi-part separate export never writes the resolved base —

@@ -1,13 +1,11 @@
 package ui
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/storage"
 
 	"git.skobk.in/skobkin/yave/internal/profiles"
@@ -76,7 +74,7 @@ func (c *Controller) recentMenu() *fyne.Menu {
 	}
 	items := make([]*fyne.MenuItem, len(files))
 	for i, path := range files {
-		items[i] = fyne.NewMenuItem(filepath.Base(path)+"  —  "+filepath.Dir(path), func() { c.setInput(path) })
+		items[i] = fyne.NewMenuItem(filepath.Base(path)+"  —  "+filepath.Dir(path), func() { c.openInputs([]string{path}, false) })
 	}
 	return fyne.NewMenu("", items...)
 }
@@ -87,18 +85,15 @@ func openFileDialogSize(window fyne.Size) fyne.Size {
 	return fyne.NewSize(max(window.Width*0.8, 600), max(window.Height*0.8, 400))
 }
 
-// handleDrop loads the first dropped file and says so when more were
-// dropped, since only one input is supported.
+// handleDrop opens the dropped files. Out of several, those the open dialog
+// would not offer are left out unless "All files" is checked.
 func (c *Controller) handleDrop(uris []fyne.URI) {
-	if len(uris) == 0 {
-		return
+	paths := make([]string, len(uris))
+	for i, uri := range uris {
+		paths[i] = uri.Path()
 	}
-	c.setInput(uris[0].Path())
-	if len(uris) > 1 {
-		dialog.ShowInformation("Only one file loaded",
-			fmt.Sprintf("%d files were dropped. Only the first (%s) was loaded.", len(uris), filepath.Base(uris[0].Path())),
-			c.window)
-	}
+	allFiles := c.showAllFiles != nil && c.showAllFiles.Checked
+	c.openInputs(paths, len(paths) > 1 && !allFiles)
 }
 
 // locationFor returns the dialog start folder when it still exists.

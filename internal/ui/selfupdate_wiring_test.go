@@ -67,7 +67,7 @@ func TestNewWiresSelfUpdate(t *testing.T) {
 	// Later tests must not find the queuing app still current.
 	t.Cleanup(func() { fynetest.NewApp() })
 
-	c, err := New(application, "", filepath.Join(dir, "yave"))
+	c, err := New(application, nil, filepath.Join(dir, "yave"))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

@@ -60,16 +60,19 @@ func TestRememberInputPersists(t *testing.T) {
 	}
 }
 
-func TestHandleDropWithSeveralFilesLoadsFirst(t *testing.T) {
+func TestHandleDropWithSeveralFilesQueuesThem(t *testing.T) {
 	c := dirtyTestController(t)
 	uris := []fyne.URI{storage.NewFileURI("/tmp/first.mkv"), storage.NewFileURI("/tmp/second.mkv")}
 	c.handleDrop(uris)
 	if c.inputPath != "/tmp/first.mkv" {
 		t.Fatalf("input = %q, want the first dropped file", c.inputPath)
 	}
+	if got := len(c.queue.Items()); got != 2 {
+		t.Fatalf("queued = %d, want both files", got)
+	}
 	c.handleDrop(nil) // must not panic or change anything
-	if c.inputPath != "/tmp/first.mkv" {
-		t.Fatal("an empty drop changed the input")
+	if c.inputPath != "/tmp/first.mkv" || len(c.queue.Items()) != 2 {
+		t.Fatal("an empty drop changed something")
 	}
 }
 

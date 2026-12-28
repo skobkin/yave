@@ -2,7 +2,10 @@ package ui
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,20 +16,11 @@ import (
 	"git.skobk.in/skobkin/yave/internal/ffmpeg"
 	"git.skobk.in/skobkin/yave/internal/ffprobe"
 	"git.skobk.in/skobkin/yave/internal/model"
+	"git.skobk.in/skobkin/yave/internal/queue"
 )
 
 func (c *Controller) chooseInput() {
-	d := dialog.NewFileOpen(func(reader fyne.URIReadCloser, err error) {
-		if err != nil {
-			dialog.ShowError(err, c.window)
-			return
-		}
-		if reader == nil {
-			return
-		}
-		_ = reader.Close()
-		c.setInput(reader.URI().Path())
-	}, c.window)
+	d := dialog.NewFileOpen(c.inputChosen, c.window)
 	if c.showAllFiles == nil || !c.showAllFiles.Checked {
 		d.SetFilter(storage.NewExtensionFileFilter(mediaExtensions))
 	}
@@ -37,6 +31,131 @@ func (c *Controller) chooseInput() {
 	d.Show()
 }
 
+// inputChosen takes the answer of the open-file dialog.
+func (c *Controller) inputChosen(reader fyne.URIReadCloser, err error) {
+	if err != nil {
+		dialog.ShowError(err, c.window)
+		return
+	}
+	if reader == nil {
+		return
+	}
+	_ = reader.Close()
+	c.openInputs([]string{reader.URI().Path()}, false)
+}
+
+// skippedInput is a path openInputs did not take, and why.
+type skippedInput struct{ path, reason string }
+
+// openInputs is the one way files come in: drop, Browse, Recent, the path
+// entry and the startup arguments. Without a queue one file replaces the
+// input and several start a queue, loading the first. With a queue all of
+// them are appended. onlyMedia leaves out files the open dialog would not
+// offer.
+func (c *Controller) openInputs(paths []string, onlyMedia bool) {
+	var usable []string
+	var skipped []skippedInput
+	seen := make(map[string]bool)
+	for _, path := range paths {
+		if strings.TrimSpace(path) == "" || seen[absolutePath(path)] {
+			continue
+		}
+		seen[absolutePath(path)] = true
+		// A path that cannot be read is left for the inspection to report.
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			skipped = append(skipped, skippedInput{path, "folder"})
+			continue
+		}
+		if onlyMedia && !slices.Contains(mediaExtensions, strings.ToLower(filepath.Ext(path))) {
+			skipped = append(skipped, skippedInput{path, "not a media file"})
+			continue
+		}
+		usable = append(usable, path)
+	}
+	queued := c.queueActive()
+	switch {
+	case len(usable) == 0:
+	case !queued && len(usable) == 1:
+		c.setInput(usable[0])
+	default:
+		added := c.queue.Add(usable...)
+		for _, path := range usable {
+			abs := absolutePath(path)
+			if !slices.ContainsFunc(added, func(item queue.Item) bool { return item.Input == abs }) {
+				skipped = append(skipped, skippedInput{path, "already in the queue"})
+			}
+		}
+		c.showAppended(queued, added)
+	}
+	if len(skipped) > 0 {
+		c.showNotice("Some files were skipped", skippedNotice(skipped))
+	}
+}
+
+// showAppended updates the window after items went into the queue. A new
+// queue loads its first file; an existing one keeps the current input, and
+// the path entry returns to it. Only a file opened by itself, or the one
+// loaded here, goes into the recent list: a large drop would flush it.
+func (c *Controller) showAppended(queued bool, added []queue.Item) {
+	if !queued {
+		c.queueCurrent = added[0].ID
+		c.rememberInput(added[0].Input)
+		c.loadInput(added[0].Input, true)
+		return
+	}
+	if len(added) == 1 {
+		c.rememberInput(added[0].Input)
+	}
+	c.inputEntry.SetText(c.inputPath)
+	c.refresh()
+}
+
+// absolutePath is path as the queue stores it.
+func absolutePath(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	return abs
+}
+
+const (
+	noticeMaxNames   = 10
+	noticeMaxNameLen = 60
+)
+
+// skippedNotice lists what was left out, bounded in both directions so that
+// no drop can make a dialog bigger than the window.
+func skippedNotice(skipped []skippedInput) string {
+	var lines []string
+	for i, s := range skipped {
+		if i == noticeMaxNames {
+			lines = append(lines, fmt.Sprintf("…and %d more", len(skipped)-i))
+			break
+		}
+		name := []rune(oneLine(filepath.Base(s.path)))
+		if len(name) > noticeMaxNameLen {
+			head := noticeMaxNameLen / 2
+			name = slices.Concat(name[:head], []rune("…"), name[len(name)-head:])
+		}
+		lines = append(lines, string(name)+" — "+s.reason)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// oneLine folds line breaks, which file names and error texts may hold.
+func oneLine(s string) string {
+	return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return r == '\n' || r == '\r' }), " ")
+}
+
+func (c *Controller) showNotice(title, message string) {
+	if c.noticeHook != nil {
+		c.noticeHook(title, message)
+		return
+	}
+	dialog.ShowInformation(title, message, c.window)
+}
+
 // dialogStartDir is the folder of the current input, else the last one.
 func (c *Controller) dialogStartDir() string {
 	if c.inputPath != "" {
@@ -45,12 +164,19 @@ func (c *Controller) dialogStartDir() string {
 	return c.config.UI.LastInputDir
 }
 
+// setInput opens path as the current input.
 func (c *Controller) setInput(path string) {
 	path = strings.TrimSpace(path)
 	if path == "" {
 		return
 	}
 	c.rememberInput(path)
+	c.loadInput(path, true)
+}
+
+// loadInput makes path the current input and inspects it. resetResult
+// clears the last run's status and output actions.
+func (c *Controller) loadInput(path string, resetResult bool) {
 	c.inputGeneration++
 	gen := c.inputGeneration
 	// Reset every per-input piece of state synchronously: until the new
@@ -60,7 +186,7 @@ func (c *Controller) setInput(path string) {
 	c.inputPath = path
 	c.inputEntry.SetText(path)
 	c.inspecting = true
-	if c.runControl == nil {
+	if resetResult && c.runControl == nil {
 		// A finished run's status and output actions belong to the
 		// previous input.
 		c.status.SetText("Idle")

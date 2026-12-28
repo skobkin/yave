@@ -329,9 +329,9 @@ func defaultPosterFetch(ctx context.Context, ext *frames.Extractor, path string,
 	return ext.Thumbnail(ctx, path, at, height)
 }
 
-// inputSection lays out the Input tab: the file row first, the media
-// panel filling (and scrolling) the middle, and the FFmpeg panel pinned
-// to the bottom.
+// inputSection lays out the Input tab: the file row and, while files are
+// queued, the queue first, the media panel filling (and scrolling) the
+// middle, and the FFmpeg panel pinned to the bottom.
 func (c *Controller) inputSection(inputRow fyne.CanvasObject) fyne.CanvasObject {
 	actions := func(objects ...fyne.CanvasObject) fyne.CanvasObject {
 		return container.NewVBox(container.NewHBox(objects...))
@@ -339,6 +339,6 @@ func (c *Controller) inputSection(inputRow fyne.CanvasObject) fyne.CanvasObject 
 	media := newSurface(container.NewBorder(nil, nil, nil, actions(c.copyMediaInfo), c.mediaInfo.body))
 	ffmpeg := newSurface(container.NewBorder(nil, nil, nil,
 		actions(c.detectActivity, c.retryDetect, c.copyDetection), c.detection.body))
-	return container.NewBorder(inputRow, ffmpeg, nil, nil,
+	return container.NewBorder(container.NewVBox(inputRow, c.queuePanel), ffmpeg, nil, nil,
 		container.NewVScroll(container.NewVBox(media, layout.NewSpacer())))
 }

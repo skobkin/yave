@@ -17,6 +17,7 @@ import (
 	"git.skobk.in/skobkin/yave/internal/model"
 	"git.skobk.in/skobkin/yave/internal/notify"
 	"git.skobk.in/skobkin/yave/internal/profiles"
+	"git.skobk.in/skobkin/yave/internal/queue"
 	"git.skobk.in/skobkin/yave/internal/resources"
 	"git.skobk.in/skobkin/yave/internal/transcode"
 )
@@ -34,6 +35,11 @@ type Controller struct {
 	inputPath  string
 	outputPath string
 	runControl conversionControl
+	// queue holds the files to convert in turn; while it has any, Start and
+	// the trim tab act on it instead of on the single input. queueRunning
+	// tells a run over the queue from a single conversion.
+	queue        queue.Queue
+	queueRunning bool
 	// runDone closes when the run goroutine has fully unwound —
 	// including staging-directory cleanup — so quitting mid-export can
 	// await it instead of leaking yave-export-* intermediates: the
@@ -340,11 +346,30 @@ type Controller struct {
 	tabs        *container.AppTabs
 	outputTab   *container.TabItem
 	trimTab     *container.TabItem // Space plays while it is shown
+
+	// The Input tab's queue panel (see queue_view.go). queueCurrent is the
+	// item loaded as current input, and queuePercent how far the running
+	// one is, negative when that is unknown.
+	queuePanel    fyne.CanvasObject
+	queueHeader   *widget.Label
+	queueStop     *widget.Check
+	queueClear    *widget.Button
+	queueScroll   *container.Scroll
+	queueRows     *fyne.Container
+	queueRowViews []*queueRow
+	queueCurrent  queue.ID
+	queuePercent  int
+	// stopOnFirstError mirrors queueStop for the queue's run goroutine. It
+	// is not saved.
+	stopOnFirstError atomic.Bool
+	// noticeHook replaces the information dialog in tests.
+	noticeHook func(title, message string)
 }
 
-// New builds the controller. executable is the path of the running binary as
-// resolved at startup, used by self-update; empty offers no restart.
-func New(a fyne.App, initialInput, executable string) (*Controller, error) {
+// New builds the controller and opens inputs, several of which make a queue.
+// executable is the path of the running binary as resolved at startup, used
+// by self-update; empty offers no restart.
+func New(a fyne.App, inputs []string, executable string) (*Controller, error) {
 	configPath, err := profiles.DefaultPath()
 	if err != nil {
 		return nil, err
@@ -358,7 +383,6 @@ func New(a fyne.App, initialInput, executable string) (*Controller, error) {
 		window:     a.NewWindow(windowTitle()),
 		configPath: configPath,
 		config:     cfg,
-		inputPath:  initialInput,
 	}
 	c.previews = newTrimPreviews()
 	c.posterFetch = defaultPosterFetch
@@ -372,9 +396,7 @@ func New(a fyne.App, initialInput, executable string) (*Controller, error) {
 	c.window.SetOnDropped(func(_ fyne.Position, uris []fyne.URI) { c.handleDrop(uris) })
 	c.loadProfile(c.startupProfile())
 	c.detect()
-	if initialInput != "" {
-		c.setInput(initialInput)
-	}
+	c.openInputs(inputs, false)
 	if desk, ok := a.(desktop.App); ok {
 		c.configureTray(desk)
 	}

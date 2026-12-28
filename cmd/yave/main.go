@@ -21,11 +21,7 @@ func main() {
 
 	a := app.NewWithID("in.skobk.yave")
 	a.SetIcon(resources.AppIcon())
-	initialInput := ""
-	if len(os.Args) > 1 {
-		initialInput = os.Args[1]
-	}
-	controller, err := ui.New(a, initialInput, executable)
+	controller, err := ui.New(a, os.Args[1:], executable)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "YAVE:", err)
 		os.Exit(1)
