@@ -1,5 +1,5 @@
-fyne.io/fyne/v2 v2.8.2 h1:gYNJj+ZEPd2wF3M8SlF5iL6febpZkZ1csheRFkuEfHU=
-fyne.io/fyne/v2 v2.8.2/go.mod h1:eXHJ/D9Y58UcDw7SkguadCRI64M4flXyjoMn827Q5SI=
+fyne.io/fyne/v2 v2.8.3 h1:yJpibPZFC+bEMHdoSuNhTUX6bkIwHZ5bq72Llu8ClRQ=
+fyne.io/fyne/v2 v2.8.3/go.mod h1:eXHJ/D9Y58UcDw7SkguadCRI64M4flXyjoMn827Q5SI=
 fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4 h1:149/+Wa5EsLLXfyj2pdTmvnQf2VIlgCIwSjcCTHYhIo=
 fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4/go.mod h1:RVwqP9nYMo7h5zViCBHri2FgjXF7H2cub7MAq4NSoLs=
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
@@ -62,10 +62,10 @@ github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZb
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/rymdport/portal v0.4.2 h1:7jKRSemwlTyVHHrTGgQg7gmNPJs88xkbKcIL3NlcmSU=
 github.com/rymdport/portal v0.4.2/go.mod h1:kFF4jslnJ8pD5uCi17brj/ODlfIidOxlgUDTO5ncnC4=
-github.com/skobkin/go4updates v0.1.0 h1:1Q9IFwmM8os2vI/diPM+7H4jqRcuvYAJD3xpbpOq/Cc=
-github.com/skobkin/go4updates v0.1.0/go.mod h1:QPLgae9aQxaiBS3DBJKrDgRsvY1zZ33bJMw5U3SpBx4=
-github.com/skobkin/go4updates/ui/fyne v0.1.0 h1:wVWjfpmNa14N/Wt9CJrrbWfsCKFXDVOkkillIdUjYkI=
-github.com/skobkin/go4updates/ui/fyne v0.1.0/go.mod h1:3bb+yIViAaLANpzudyCfp6KPlMShmq5rH8ewRcYs0Bw=
+github.com/skobkin/go4updates v0.2.0 h1:JXWZA6nCegCs4SXNP2RSp6mdB/FszVk9dOqZAOvdGn8=
+github.com/skobkin/go4updates v0.2.0/go.mod h1:QPLgae9aQxaiBS3DBJKrDgRsvY1zZ33bJMw5U3SpBx4=
+github.com/skobkin/go4updates/ui/fyne v0.2.1 h1:yMr/IpjUWZPH2aqNe9PcrxT8DeeaRFiZmN3LixhgJyo=
+github.com/skobkin/go4updates/ui/fyne v0.2.1/go.mod h1:qyga6zYU+yJovi4nueorec3aQ69cHFEEGZAjWFBruso=
 github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c h1:km8GpoQut05eY3GiYWEedbTT0qnSxrCjsVbb7yKY1KE=
 github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c/go.mod h1:cNQ3dwVJtS5Hmnjxy6AgTPd0Inb3pW05ftPSX7NZO7Q=
 github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef h1:Ch6Q+AZUxDBCVqdkI8FSpFyZDtCVBc2VmejdNrm5rRQ=

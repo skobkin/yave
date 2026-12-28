@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -11,12 +13,11 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/storage"
 	fynetest "fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
 	updates "github.com/skobkin/go4updates"
-	"github.com/skobkin/go4updates/ui/fyne/markdown"
+	fyneupdate "github.com/skobkin/go4updates/ui/fyne/update"
 
 	"git.skobk.in/skobkin/yave/internal/app"
 	"git.skobk.in/skobkin/yave/internal/model"
@@ -319,105 +320,110 @@ func TestUpdateChecksEnabled(t *testing.T) {
 	}
 }
 
-// mustParseURI parses raw into a fyne.URI, failing the test on a bad value.
-func mustParseURI(t *testing.T, raw string) fyne.URI {
+// releaseDialogObjects lists everything laid out in the topmost overlay.
+func releaseDialogObjects(t *testing.T, window fyne.Window) []fyne.CanvasObject {
 	t.Helper()
-	parsed, err := storage.ParseURI(raw)
-	if err != nil {
-		t.Fatalf("parsing URI %q: %v", raw, err)
+	top := window.Canvas().Overlays().Top()
+	if top == nil {
+		t.Fatal("no dialog is shown")
 	}
 
-	return parsed
+	return fynetest.LaidOutObjects(top)
 }
 
-// findImageSegments collects every stock image segment in a segment tree,
-// including the table cells go4updates' own rewriter skips.
-func findImageSegments(segments []widget.RichTextSegment) []*widget.ImageSegment {
-	var found []*widget.ImageSegment
+// The library dialog has to receive the self-update settings.
+func TestUpdateDialogCarriesSelfUpdateSettings(t *testing.T) {
+	application := fynetest.NewApp()
+	defer application.Quit()
+
+	c := &Controller{window: application.NewWindow("dialog")}
+	c.upd.selfUpdate = fyneupdate.SelfUpdate{Disabled: true, DisabledReason: "packaged"}
+
+	c.showUpdateDialog(updates.Result{
+		Status: updates.StatusUpdateAvailable,
+		Latest: &updates.Release{Version: "9.0.0"},
+	})
+
+	button := overlayButton(t, c.window, "Update")
+	if !button.Disabled() {
+		t.Fatal("the update action must be disabled")
+	}
+}
+
+// overlayButton finds a button of the topmost dialog by its label.
+func overlayButton(t *testing.T, window fyne.Window, label string) *widget.Button {
+	t.Helper()
+	for _, object := range releaseDialogObjects(t, window) {
+		if button, ok := object.(*widget.Button); ok && button.Text == label && button.Visible() {
+			return button
+		}
+	}
+	t.Fatalf("button %q not found in the dialog", label)
+
+	return nil
+}
+
+// countImageSegments counts stock image segments. Table cells are not entered:
+// Fyne renders each of them as a rich text widget of its own.
+func countImageSegments(segments []widget.RichTextSegment) int {
+	count := 0
 	for _, segment := range segments {
 		switch current := segment.(type) {
 		case *widget.ImageSegment:
-			found = append(found, current)
+			count++
 		case *widget.ListSegment:
-			found = append(found, findImageSegments(current.Items)...)
+			count += countImageSegments(current.Items)
 		case *widget.ParagraphSegment:
-			found = append(found, findImageSegments(current.Texts)...)
-		case *widget.TableSegment:
-			for _, row := range current.Headers {
-				found = append(found, findImageSegments(row)...)
-			}
-			for _, cells := range current.Rows {
-				for _, cell := range cells {
-					found = append(found, findImageSegments(cell)...)
-				}
-			}
+			count += countImageSegments(current.Texts)
 		}
 	}
 
-	return found
+	return count
 }
 
-// A release note image inside a GFM table survives go4updates' rewriter on
-// Fyne 2.8 and would fetch its URL synchronously on the UI thread during the
-// dialog's first layout; withoutRemoteImages must catch exactly that case.
-func TestWithoutRemoteImagesCoversTableCells(t *testing.T) {
-	notes := markdown.NewRichText(
-		"| before | after |\n| --- | --- |\n| ![old](https://example.com/old.png) | plain |\n",
-		markdown.Options{},
-	)
+// A stock image segment in a release-note table would fetch its URL on the UI
+// thread while the dialog is laid out.
+func TestUpdateDialogDoesNotLoadTableImages(t *testing.T) {
+	var requests atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer server.Close()
 
-	if before := findImageSegments(notes.Segments); len(before) != 1 {
-		t.Fatalf("stock image segments in the parsed table = %d, want 1 (the unrewritten cell)", len(before))
+	application := fynetest.NewApp()
+	defer application.Quit()
+	c := &Controller{window: application.NewWindow("table")}
+	c.window.Resize(fyne.NewSize(800, 600))
+
+	release := updates.Release{
+		Version: "9.0.0",
+		Body:    "| before | after |\n| --- | --- |\n| ![old](" + server.URL + "/old.png) | plain |\n",
 	}
-
-	notes.Segments = withoutRemoteImages(notes.Segments)
-
-	if remaining := findImageSegments(notes.Segments); len(remaining) != 0 {
-		t.Fatalf("stock image segments after sanitizing = %d, want 0", len(remaining))
-	}
-}
-
-func TestWithoutRemoteImages(t *testing.T) {
-	remoteImage := &widget.ImageSegment{Source: mustParseURI(t, "https://example.com/badge.png")}
-	localImage := &widget.ImageSegment{Source: mustParseURI(t, "file:///tmp/picture.png")}
-	plain := &widget.TextSegment{Text: "plain"}
-
-	t.Run("replaces remote images everywhere including table cells", func(t *testing.T) {
-		table := &widget.TableSegment{
-			Headers: [][]widget.RichTextSegment{{remoteImage, plain}},
-			Rows:    [][][]widget.RichTextSegment{{{remoteImage}, {plain}}},
-		}
-		nested := &widget.ListSegment{Items: []widget.RichTextSegment{
-			&widget.ParagraphSegment{Texts: []widget.RichTextSegment{remoteImage}},
-		}}
-
-		out := withoutRemoteImages([]widget.RichTextSegment{table, nested})
-
-		if remaining := findImageSegments(out); len(remaining) != 0 {
-			t.Fatalf("image segments after sanitizing = %d, want 0", len(remaining))
-		}
-		sanitized := out[0].(*widget.TableSegment)
-		cell := sanitized.Rows[0][0]
-		if len(cell) != 1 {
-			t.Fatalf("sanitized cell segments = %d, want 1", len(cell))
-		}
-		placeholder, ok := cell[0].(*widget.TextSegment)
-		if !ok || placeholder.Text != "[image]" {
-			t.Fatalf("sanitized cell segment = %T, want the [image] placeholder", cell[0])
-		}
+	c.showUpdateDialog(updates.Result{
+		Status: updates.StatusUpdateAvailable,
+		Latest: &release,
+		Feed:   updates.Feed{Releases: []updates.Release{release}},
 	})
 
-	t.Run("keeps local images and leaves the input untouched", func(t *testing.T) {
-		paragraph := &widget.ParagraphSegment{Texts: []widget.RichTextSegment{localImage, plain}}
-		original := []widget.RichTextSegment{paragraph, &widget.ImageSegment{}}
-
-		out := withoutRemoteImages(original)
-
-		if remaining := findImageSegments(out); len(remaining) != 2 {
-			t.Fatalf("image segments after sanitizing = %d, want the local and schemeless ones", len(remaining))
+	cellFound := false
+	for _, object := range releaseDialogObjects(t, c.window) {
+		text, ok := object.(*widget.RichText)
+		if !ok {
+			continue
 		}
-		if remaining := findImageSegments(original); len(remaining) != 2 {
-			t.Fatalf("original image segments = %d, want 2 (the input must not be mutated)", len(remaining))
+		if strings.TrimSpace(text.String()) == "plain" {
+			cellFound = true
 		}
-	})
+		if got := countImageSegments(text.Segments); got != 0 {
+			t.Errorf("stock image segments in the dialog = %d, want 0", got)
+		}
+	}
+	// Proves the walk reached the table cells.
+	if !cellFound {
+		t.Fatal("the release-note table cells were not found in the dialog")
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("image requests = %d, want 0", got)
+	}
 }

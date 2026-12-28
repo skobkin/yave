@@ -61,6 +61,8 @@ type Controller struct {
 	// updateChecker polls the forge for new releases; nil when unavailable.
 	updateChecker   updateChecker
 	checkingUpdates atomic.Bool
+	// upd is the self-update and shutdown state (see selfupdate.go).
+	upd selfUpdateState
 	// trayApp publishes the tray menu; nil when no system tray is available.
 	trayApp        desktop.App
 	trayToggleItem *fyne.MenuItem
@@ -340,7 +342,9 @@ type Controller struct {
 	trimTab     *container.TabItem // Space plays while it is shown
 }
 
-func New(a fyne.App, initialInput string) (*Controller, error) {
+// New builds the controller. executable is the path of the running binary as
+// resolved at startup, used by self-update; empty offers no restart.
+func New(a fyne.App, initialInput, executable string) (*Controller, error) {
 	configPath, err := profiles.DefaultPath()
 	if err != nil {
 		return nil, err
@@ -376,6 +380,8 @@ func New(a fyne.App, initialInput string) (*Controller, error) {
 	}
 	c.setupNotifier()
 	c.setupUpdateChecker()
+	c.upd.lockPath = updateLockPath()
+	c.setupSelfUpdate(executable)
 	return c, nil
 }
 
@@ -486,27 +492,41 @@ func (c *Controller) trayMenu() *fyne.Menu {
 	return fyne.NewMenu("YAVE", items...)
 }
 
-func (c *Controller) ShowAndRun() {
+// ShowAndRun runs the application until it quits and reports whether the
+// user chose to restart into an installed update.
+func (c *Controller) ShowAndRun() (restart bool) {
 	c.window.Show()
 	c.setWindowVisible(true)
-	c.startUpdateChecks()
+	ctx := c.updateContext()
+	c.app.Lifecycle().SetOnStarted(func() {
+		go c.finishStartup(ctx, cleanupRetryDelay)
+	})
 	c.window.ShowAndRun()
+
+	// Not every way out passes the quit guard (termination signals do not),
+	// so an update being installed is also waited for here.
+	c.stopUpdateWork()
+	c.shutdownSelfUpdate()
 	if c.updateChecker != nil {
 		// Not in quitApplication: Stop waits out an in-flight check, which
 		// must not delay the UI-thread quit path. After ShowAndRun returns
 		// the app is exiting anyway.
 		c.updateChecker.Stop()
 	}
+	return c.upd.restartRequested.Load()
 }
 
 func (c *Controller) requestQuit() {
+	if c.refuseWhileInstalling() {
+		return
+	}
 	if c.runControl == nil {
 		// The unsaved-changes prompt lives on the window; a hidden window
 		// (tray Quit) would leave it unanswerable.
 		if c.profileDirty() {
 			c.revealMainWindowIfHidden()
 		}
-		c.guardUnsavedProfile(c.quitApplication)
+		c.guardUnsavedProfile(c.quitUnlessInstalling)
 		return
 	}
 	if c.quitPrompt != nil {
@@ -525,7 +545,13 @@ func (c *Controller) requestQuit() {
 		prompt.Close()
 	}
 	keepRunning := widget.NewButton("Keep Running", closePrompt)
-	terminateAndQuit := widget.NewButton("Terminate and Quit", c.quitApplication)
+	terminateAndQuit := widget.NewButton("Terminate and Quit", func() {
+		// An installation may have started since the prompt opened.
+		if c.installing() {
+			closePrompt()
+		}
+		c.quitUnlessInstalling()
+	})
 	terminateAndQuit.Importance = widget.HighImportance
 	warning := widget.NewLabel("A conversion is running. Quitting will terminate FFmpeg and may leave an incomplete output file.")
 	warning.Wrapping = fyne.TextWrapWord
@@ -544,6 +570,7 @@ func (c *Controller) requestQuit() {
 var quitCleanupTimeout = 10 * time.Second
 
 func (c *Controller) quitApplication() {
+	c.stopUpdateWork()
 	control := c.runControl
 	if control != nil {
 		control.Terminate()
