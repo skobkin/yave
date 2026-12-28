@@ -26,24 +26,26 @@ var (
 	ffmpegTags    = regexp.MustCompile(`^(\[[^\]]* @ [^\]]*\] *)+`)
 	ffmpegTagName = regexp.MustCompile(`\[([^\]@]*) @ `)
 	// What FFmpeg prints after any failure, and its closing statistics.
-	ffmpegTrailer = regexp.MustCompile(`^(frame=|Conversion failed!|Nothing was written into output file|Task finished with error|Terminating thread|frame [IPB]:|kb/s:|Qavg:)`)
-	// Printed by successful runs too, or a heading that only echoes a path.
-	ffmpegNoise = regexp.MustCompile(`^(Could not find codec parameters|(Input|Output) #)`)
-	// Says which file, not why.
-	ffmpegSummary = regexp.MustCompile(`^Error opening (input|output) files?\b`)
+	ffmpegTrailer = regexp.MustCompile(`^(frame=|Conversion failed!|Nothing was written into output file|Task finished with error|Terminating thread|frame [IPB]:|kb/s:|Qavg:|video:\d+KiB )`)
+	// A warning, printed by successful runs too, or a heading that only echoes
+	// a path.
+	ffmpegNoise = regexp.MustCompile(`^(Could not find codec parameters|(Input|Output) #|Svt\[warn\])`)
+	// Says which file, not why, or what followed from an earlier fault.
+	ffmpegSummary = regexp.MustCompile(`^(Error opening (input|output) files?\b|Cannot determine format of input |Could not open encoder before EOF)`)
 	ffmpegError   = regexp.MustCompile(`(?i)error|invalid|fail|unable|cannot|could not|not divisible|not found|doesn't support|not (currently )?supported|unsupported|are supported|no such|no space|no va display|permission denied|unknown`)
 
 	// The input's format and codecs, which name its demuxer and decoders.
 	ffmpegInputFormat = regexp.MustCompile(`^Input #\d+, (.+?), from '`)
 	ffmpegInputCodec  = regexp.MustCompile(`^\s+Stream #\d+:\d+.*?: (?:Video|Audio|Subtitle): (\w+)`)
 	// "(av1 (libdav1d) -> ": the decoder, where it is not the native one.
-	ffmpegDecoder = regexp.MustCompile(`-> #\d+:\d+ \(\w+ \((\w+)\) -> `)
+	ffmpegDecoder = regexp.MustCompile(`-> #\d+:\d+ \(\w+ \(([\w-]+)\) -> `)
 )
 
 // failureCause picks the line that says why from FFmpeg's error output, fed to
 // it line by line. A damaged source makes its demuxer and decoders complain
 // without stopping anything, so their errors count only when nothing else
-// does; then come the lines that just name a file, then the last line.
+// does; then come the lines that only name a file or a consequence, then the
+// last line.
 type failureCause struct {
 	// The first error of each kind of speaker, in order.
 	errors        []ffmpegLine

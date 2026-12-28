@@ -1,0 +1,376 @@
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (16909734 > 5155).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 5159
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (16909734 > 5155).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (522201812 > 2473).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 2477
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (522201812 > 2473).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1229472463 > 1395).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1399
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1229472463 > 1395).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-117834283 > 983).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 987
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-117834283 > 983).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1936879240 > 998).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1002
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1936879240 > 998).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (33754237 > 2160).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 2164
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (33754237 > 2160).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (2088600193 > 1278).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1282
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (2088600193 > 1278).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-185206297 > 1005).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1009
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-185206297 > 1005).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1650548151 > 934).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 938
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1650548151 > 934).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (320085306 > 2076).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 2080
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (320085306 > 2076).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (589572379 > 1265).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1269
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (589572379 > 1265).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (2088600017 > 847).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 851
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (2088600017 > 847).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (505357260 > 936).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 940
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (505357260 > 936).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1566467332 > 1694).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1698
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1566467332 > 1694).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-16841449 > 1297).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1301
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-16841449 > 1297).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-370479408 > 993).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 997
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-370479408 > 993).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1296978502 > 1011).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1015
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1296978502 > 1011).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1667525677 > 1984).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1988
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1667525677 > 1984).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (892746691 > 1159).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1163
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (892746691 > 1159).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (774845184 > 972).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 976
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (774845184 > 972).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (202183022 > 860).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 864
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (202183022 > 860).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1987407351 > 1910).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1914
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1987407351 > 1910).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1583175856 > 1192).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1196
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1583175856 > 1192).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-2122152323 > 1014).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1018
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-2122152323 > 1014).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-421008544 > 884).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 888
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-421008544 > 884).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1397901748 > 2197).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 2201
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1397901748 > 2197).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1633839050 > 1122).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1126
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1633839050 > 1122).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (724316224 > 783).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 787
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (724316224 > 783).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-959984653 > 807).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 811
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-959984653 > 807).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (522201182 > 1845).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1849
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (522201182 > 1845).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1717919812 > 1052).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1056
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1717919812 > 1052).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1886350324 > 887).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 891
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1886350324 > 887).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (960119430 > 1859).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1863
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (960119430 > 1859).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (960118695 > 1127).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1131
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (960118695 > 1127).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-875769808 > 863).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 867
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-875769808 > 863).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1751606212 > 927).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 931
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-1751606212 > 927).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (303242073 > 1853).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1857
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (303242073 > 1853).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (909589557 > 1272).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1276
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (909589557 > 1272).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (101124987 > 879).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 883
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (101124987 > 879).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-67370802 > 973).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 977
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-67370802 > 973).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (791689398 > 1917).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1921
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (791689398 > 1917).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (724316834 > 1391).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1395
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (724316834 > 1391).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (656944130 > 981).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 985
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (656944130 > 981).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (117967873 > 1012).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1016
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (117967873 > 1012).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-2004250526 > 1745).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1749
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (-2004250526 > 1745).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (168497399 > 1254).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1258
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (168497399 > 1254).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (421142270 > 991).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 995
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (421142270 > 991).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1701211018 > 1054).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1058
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1701211018 > 1054).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1078019635 > 1260).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 1264
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1078019635 > 1260).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1364350685 > 902).
+[h264 @ 0x5567d712f8c0] missing picture in access unit with size 906
+[h264 @ 0x5567d712f8c0] Invalid NAL unit size (1364350685 > 902).
+[h264 @ 0x5567d712f8c0] Error splitting the input into NAL units.
+[in#0/matroska,webm @ 0x5567d7125340] Could not find codec parameters for stream 0 (Video: h264, none(tv, progressive), 320x240): unspecified pixel format
+Consider increasing the value for the 'analyzeduration' (0) and 'probesize' (5000000) options
+Input #0, matroska,webm, from 'd1.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:02.00, bitrate: 274 kb/s
+  Stream #0:0: Video: h264, none(tv, progressive), 320x240, SAR 1:1 DAR 4:3, 25 fps, 25 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 libx264
+      DURATION        : 00:00:02.000000000
+[vost#0:0/libx264 @ 0x5567d7130a00] Discarding stream metadata 'DURATION' because the stream is being re-encoded. Use '-keep_metadata DURATION' to keep it.
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> h264 (libx264))
+Press [q] to stop, [?] for help
+[h264 @ 0x5567d7135700] Invalid NAL unit size (16909734 > 5155).
+[h264 @ 0x5567d7135700] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71a5e00] Invalid NAL unit size (522201812 > 2473).
+[h264 @ 0x5567d71a5e00] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71f0880] Invalid NAL unit size (-1229472463 > 1395).
+[h264 @ 0x5567d71f0880] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71731c0] Invalid NAL unit size (-117834283 > 983).
+[h264 @ 0x5567d71731c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72196c0] Invalid NAL unit size (-1936879240 > 998).
+[h264 @ 0x5567d72196c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72394c0] Invalid NAL unit size (33754237 > 2160).
+[h264 @ 0x5567d72394c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72593c0] Invalid NAL unit size (2088600193 > 1278).
+[h264 @ 0x5567d72593c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72792c0] Invalid NAL unit size (-185206297 > 1005).
+[h264 @ 0x5567d72792c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72991c0] Invalid NAL unit size (-1650548151 > 934).
+[h264 @ 0x5567d72991c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d7135700] Invalid NAL unit size (320085306 > 2076).
+[h264 @ 0x5567d7135700] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71a5e00] Invalid NAL unit size (589572379 > 1265).
+[h264 @ 0x5567d71a5e00] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71f0880] Invalid NAL unit size (2088600017 > 847).
+[h264 @ 0x5567d71f0880] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71731c0] Invalid NAL unit size (505357260 > 936).
+[h264 @ 0x5567d71731c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72196c0] Invalid NAL unit size (1566467332 > 1694).
+[h264 @ 0x5567d72196c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72394c0] Invalid NAL unit size (-16841449 > 1297).
+[h264 @ 0x5567d72394c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72593c0] Invalid NAL unit size (-370479408 > 993).
+[h264 @ 0x5567d72593c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72792c0] Invalid NAL unit size (1296978502 > 1011).
+[h264 @ 0x5567d72792c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72991c0] Invalid NAL unit size (1667525677 > 1984).
+[h264 @ 0x5567d72991c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d7135700] Invalid NAL unit size (892746691 > 1159).
+[h264 @ 0x5567d7135700] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71a5e00] Invalid NAL unit size (774845184 > 972).
+[h264 @ 0x5567d71a5e00] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71f0880] Invalid NAL unit size (202183022 > 860).
+[h264 @ 0x5567d71f0880] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71731c0] Invalid NAL unit size (-1987407351 > 1910).
+[h264 @ 0x5567d71731c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72196c0] Invalid NAL unit size (-1583175856 > 1192).
+[h264 @ 0x5567d72196c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72394c0] Invalid NAL unit size (-2122152323 > 1014).
+[h264 @ 0x5567d72394c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72593c0] Invalid NAL unit size (-421008544 > 884).
+[h264 @ 0x5567d72593c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72792c0] Invalid NAL unit size (-1397901748 > 2197).
+[h264 @ 0x5567d72792c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72991c0] Invalid NAL unit size (1633839050 > 1122).
+[h264 @ 0x5567d72991c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d7135700] Invalid NAL unit size (724316224 > 783).
+[h264 @ 0x5567d7135700] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71a5e00] Invalid NAL unit size (-959984653 > 807).
+[h264 @ 0x5567d71a5e00] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71f0880] Invalid NAL unit size (522201182 > 1845).
+[h264 @ 0x5567d71f0880] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71731c0] Invalid NAL unit size (-1717919812 > 1052).
+[h264 @ 0x5567d71731c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72196c0] Invalid NAL unit size (-1886350324 > 887).
+[h264 @ 0x5567d72196c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72394c0] Invalid NAL unit size (960119430 > 1859).
+[h264 @ 0x5567d72394c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72593c0] Invalid NAL unit size (960118695 > 1127).
+[h264 @ 0x5567d72593c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72792c0] Invalid NAL unit size (-875769808 > 863).
+[h264 @ 0x5567d72792c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72991c0] Invalid NAL unit size (-1751606212 > 927).
+[h264 @ 0x5567d72991c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d7135700] Invalid NAL unit size (303242073 > 1853).
+[h264 @ 0x5567d7135700] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71a5e00] Invalid NAL unit size (909589557 > 1272).
+[h264 @ 0x5567d71a5e00] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71f0880] Invalid NAL unit size (101124987 > 879).
+[h264 @ 0x5567d71f0880] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71731c0] Invalid NAL unit size (-67370802 > 973).
+[h264 @ 0x5567d71731c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72196c0] Invalid NAL unit size (791689398 > 1917).
+[h264 @ 0x5567d72196c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72394c0] Invalid NAL unit size (724316834 > 1391).
+[h264 @ 0x5567d72394c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72593c0] Invalid NAL unit size (656944130 > 981).
+[h264 @ 0x5567d72593c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72792c0] Invalid NAL unit size (117967873 > 1012).
+[h264 @ 0x5567d72792c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72991c0] Invalid NAL unit size (-2004250526 > 1745).
+[h264 @ 0x5567d72991c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d7135700] Invalid NAL unit size (168497399 > 1254).
+[h264 @ 0x5567d7135700] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71a5e00] Invalid NAL unit size (421142270 > 991).
+[h264 @ 0x5567d71a5e00] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71f0880] Invalid NAL unit size (1701211018 > 1054).
+[h264 @ 0x5567d71f0880] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d71731c0] Invalid NAL unit size (1078019635 > 1260).
+[h264 @ 0x5567d71731c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[h264 @ 0x5567d72196c0] Invalid NAL unit size (1364350685 > 902).
+[h264 @ 0x5567d72196c0] Error splitting the input into NAL units.
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decoding error: Invalid data found when processing input
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Decode error rate 1 exceeds maximum 0.666667
+[vf#0:0 @ 0x5567d7159f40] Cannot determine format of input 0:0 after EOF
+[vf#0:0 @ 0x5567d7159f40] Task finished with error: Invalid data found when processing input
+[vf#0:0 @ 0x5567d7159f40] Terminating thread with error: Invalid data found when processing input
+[vost#0:0/libx264 @ 0x5567d7130a00] [enc:libx264 @ 0x5567d7159640] Could not open encoder before EOF
+[vost#0:0/libx264 @ 0x5567d7130a00] Task finished with error: Invalid argument
+[vost#0:0/libx264 @ 0x5567d7130a00] Terminating thread with error: Invalid argument
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Task finished with error: Error number -1145393733 occurred
+[vist#0:0/h264 @ 0x5567d7130e80] [dec:h264 @ 0x5567d7133d00] Terminating thread with error: Error number -1145393733 occurred
+[out#0/matroska @ 0x5567d7130640] Nothing was written into output file, because at least one of its streams received no packets.
+frame=    0 fps=0.0 q=0.0 Lsize=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00
+Conversion failed!

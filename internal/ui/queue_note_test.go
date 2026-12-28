@@ -35,6 +35,9 @@ func TestFailureCause(t *testing.T) {
 		"damaged-source": "x264 [error]: high profile doesn't support 4:4:4",
 		// The input is failed/Unknown.mkv, which no error word may match.
 		"path-echo": "x264 [error]: high profile doesn't support 4:4:4",
+		// Nothing decodes: what is said of the frames beats what follows.
+		"undecodable":     "Invalid NAL unit size (16909734 > 5155).",
+		"nothing-encoded": "Invalid NAL unit size (-134216745 > 983).",
 	} {
 		t.Run(name, func(t *testing.T) {
 			var cause failureCause
@@ -55,6 +58,43 @@ func TestFailureCause(t *testing.T) {
 			t.Errorf("cause = %q", got)
 		}
 	})
+	const input = "Input #0, matroska,webm, from 'in.mkv':"
+	const fault = "[libx264 @ 0x1] Error setting profile."
+	for name, tt := range map[string]struct {
+		lines []string
+		want  string
+	}{
+		"an SVT warning": {[]string{"Svt[warn]: Failed to set thread priority", fault}, "Error setting profile."},
+		"the input's demuxer": {
+			[]string{input, "[matroska,webm @ 0x1] Read error", fault},
+			"Error setting profile.",
+		},
+		"a decoder that is not the native one": {
+			[]string{"  Stream #0:0 -> #0:0 (av1 (libdav1d) -> h264 (libx264))", "[libdav1d @ 0x1] Error parsing", fault},
+			"Error setting profile.",
+		},
+		"a decoder with a hyphen": {
+			[]string{"  Stream #0:0 -> #0:0 (av1 (libaom-av1) -> h264 (libx264))", "[libaom-av1 @ 0x1] Failed to decode", fault},
+			"Error setting profile.",
+		},
+		"an encoder named like an output stream": {
+			[]string{
+				input, "  Stream #0:0: Video: h264 (High)", "[h264 @ 0x1] error while decoding MB",
+				"Output #0, flac, to 'out.flac':", "  Stream #0:0: Audio: flac", "[flac @ 0x2] invalid block size",
+			},
+			"invalid block size",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var cause failureCause
+			for _, line := range tt.lines {
+				cause.add(line)
+			}
+			if got := cause.String(); got != tt.want {
+				t.Errorf("cause = %q, want %q", got, tt.want)
+			}
+		})
+	}
 	t.Run("nothing looks like an error", func(t *testing.T) {
 		var cause failureCause
 		for _, line := range []string{"  Duration: 1", "something odd", "[libx264 @ 0x1] kb/s:271.22", "frame=    0 fps=0.0", "Conversion failed!", ""} {
