@@ -98,10 +98,9 @@ Nothing is installed until you press **Update**.
   restart during a conversion. If you close the dialog, restart YAVE yourself.
 - The previous version is kept beside the executable as `yave.go4updates.old`
   until the new one has started.
-- With several YAVE windows open, only one installs at a time. Until YAVE is
-  started again, the other windows say that an update is already installed.
-  After that, a window still running the old version may offer the same update
-  again, which is harmless to install.
+- With several YAVE windows open, only one installs at a time. Windows still
+  running the old version say that an update is already installed until they
+  are restarted.
 - Versions 0.10.1 and older cannot update themselves: replace them by hand
   once.
 

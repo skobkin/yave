@@ -54,6 +54,21 @@ func TestSetupSelfUpdate(t *testing.T) {
 	}
 }
 
+// The guard set up at startup must know the file it was started from.
+func TestSetupSelfUpdateRecordsTheExecutable(t *testing.T) {
+	swapUpdateLogger(t, nil)
+	path := startedExecutable(t)
+	c := &Controller{}
+	c.setupSelfUpdate(path)
+	checks, applies := 0, 0
+	c.upd.guard.Updater = countingUpdater(&checks, &applies)
+	replaceExecutable(t, path)
+
+	_, err := c.upd.guard.Check(context.Background(), updates.Result{})
+
+	assertAlreadyInstalled(t, "Check", err)
+}
+
 func assertNewSelfUpdate(t *testing.T, c *Controller) {
 	t.Helper()
 	cache, err := os.UserCacheDir()

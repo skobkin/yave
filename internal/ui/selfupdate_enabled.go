@@ -42,8 +42,9 @@ func newSelfUpdate(executable string) (fyneupdate.SelfUpdate, func(context.Conte
 }
 
 // backupAware rewords the library's answer to the backup of an earlier
-// update. It stays until the new version has started, so another window that
-// still runs the old one normally finds it and only needs a restart.
+// update. installGuard already answers a window whose executable it saw
+// replaced; a backup met while the program is in place only calls for a
+// restart, unless it cannot be removed.
 type backupAware struct {
 	fyneupdate.Updater
 

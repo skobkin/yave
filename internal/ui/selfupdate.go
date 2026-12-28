@@ -68,6 +68,11 @@ type installGuard struct {
 	// lockPath is the lock file held during Apply; empty means none.
 	lockPath string
 
+	// executable is the file YAVE was started from and started its identity
+	// then; started is nil when unknown.
+	executable string
+	started    fs.FileInfo
+
 	installing atomic.Bool
 	installed  atomic.Bool
 
@@ -80,10 +85,49 @@ type installGuard struct {
 	closed bool
 }
 
+// newInstallGuard records which file executable is now, so that a later
+// replacement is noticed; empty records nothing.
+func newInstallGuard(updater fyneupdate.Updater, lockPath, executable string) *installGuard {
+	g := &installGuard{Updater: updater, lockPath: lockPath, executable: executable}
+	if executable == "" {
+		return g
+	}
+	info, err := os.Stat(executable)
+	// Windows reads the file ID only when first compared, and by path: compare
+	// now, or a replacement's ID would be read later.
+	if err == nil && !os.SameFile(info, info) {
+		err = errors.New("the file cannot be identified")
+	}
+	if err != nil {
+		updateLogger.Warn("record the executable; an update by another window may go unnoticed", "error", err)
+		return g
+	}
+	g.started = info
+	return g
+}
+
+// replaced reports whether another file has taken the executable's place since
+// startup, as another window's update does. Its backup is gone once the new
+// version has started, so nothing else would stop a downgrade. A missing file
+// is left to the library, which advises how to recover it.
+func (g *installGuard) replaced() bool {
+	if g.started == nil {
+		return false
+	}
+	now, err := os.Stat(g.executable)
+	if err != nil {
+		return false
+	}
+	// An inode can be reused and a file overwritten in place.
+	return !os.SameFile(g.started, now) ||
+		now.Size() != g.started.Size() || !now.ModTime().Equal(g.started.ModTime())
+}
+
 // Check implements fyneupdate.Updater.
 func (g *installGuard) Check(ctx context.Context, result updates.Result) (string, error) {
-	if g.installed.Load() {
-		// The library would only find the backup and advise recovery.
+	if g.installed.Load() || g.replaced() {
+		// The library would only find the backup and advise recovery, or,
+		// with the backup gone, offer what may be a downgrade.
 		return "", errUpdateInstalled()
 	}
 	asset, err := g.Updater.Check(ctx, result)
@@ -113,6 +157,12 @@ func (g *installGuard) Apply(
 		}
 	}
 	defer release()
+
+	// While the lock is held, no other window replaces the executable after
+	// this comparison.
+	if g.replaced() {
+		return fyneupdate.Applied{}, errUpdateInstalled()
+	}
 
 	applied, err := g.Updater.Apply(ctx, result, func(p fyneupdate.Progress) {
 		if p.Stage == fyneupdate.StageInstalling {
@@ -244,7 +294,7 @@ func (c *Controller) setupSelfUpdate(executable string) {
 		// Nothing to protect, so no lock file either.
 		c.upd.lockPath = ""
 	} else {
-		c.upd.guard = &installGuard{Updater: selfUpdate.Updater, lockPath: c.upd.lockPath}
+		c.upd.guard = newInstallGuard(selfUpdate.Updater, c.upd.lockPath, executable)
 		selfUpdate.Updater = c.upd.guard
 		selfUpdate.OnApplied = logUpdateOutcome
 		if executable != "" {
