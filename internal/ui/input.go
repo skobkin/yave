@@ -106,8 +106,21 @@ func (c *Controller) showAppended(queued bool, added []queue.Item) {
 	if len(added) == 1 {
 		c.rememberInput(added[0].Input)
 	}
+	c.adoptCurrentInput(added)
 	c.inputEntry.SetText(c.inputPath)
 	c.refresh()
+}
+
+// adoptCurrentInput highlights the row of the current input when no row is
+// highlighted, as after its row was removed and the file added again.
+func (c *Controller) adoptCurrentInput(added []queue.Item) {
+	if slices.ContainsFunc(c.queue.Items(), func(item queue.Item) bool { return item.ID == c.queueCurrent }) {
+		return
+	}
+	current := absolutePath(c.inputPath)
+	if i := slices.IndexFunc(added, func(item queue.Item) bool { return item.Input == current }); i >= 0 {
+		c.queueCurrent = added[i].ID
+	}
 }
 
 // absolutePath is path as the queue stores it.

@@ -84,7 +84,14 @@ func (c *Controller) updateStreamIncludeControls() {
 	noVideo, noAudio := missingStreams(c.inputPath, c.inspecting, c.media)
 	c.applyingStreamOverride = true
 	defer func() { c.applyingStreamOverride = false }()
-	syncInclude(c.includeVideo, c.includeVideoHint, c.videoFormBox, c.userIncludeVideo, noVideo,
+	videoForm := c.videoFormBox
+	if c.queueActive() {
+		// The form applies to every queued file, not to the selected one,
+		// and a field in it may be what blocks Start.
+		setShown(videoForm, c.userIncludeVideo)
+		videoForm = nil
+	}
+	syncInclude(c.includeVideo, c.includeVideoHint, videoForm, c.userIncludeVideo, noVideo,
 		"Input has no video stream", "Video is not written to the output")
 	// The audio form box is rebuilt below instead of hidden: it also holds
 	// the subtitle selector, which stays usable without audio.

@@ -15,6 +15,7 @@ import (
 	fynetest "fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
+	"git.skobk.in/skobkin/yave/internal/ffmpeg"
 	"git.skobk.in/skobkin/yave/internal/model"
 	"git.skobk.in/skobkin/yave/internal/queue"
 	"git.skobk.in/skobkin/yave/internal/transcode"
@@ -656,6 +657,91 @@ func TestRowWidgetsAreKeptWhenTheCountChanges(t *testing.T) {
 	}
 }
 
+func TestQueueRunWithNoRowsKeepsQueueMode(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	paths := files(t, dir, "a.mkv", "b.mkv", "c.mkv")
+	drop(c, paths[:2]...)
+	trimReady(c)
+	c.queueRunning = true
+	for _, item := range c.queue.Items() {
+		c.queue.Remove(item.ID)
+	}
+	c.refresh()
+
+	if !c.queueActive() || !c.trimEnable.Disabled() || c.startHint.Text != "No pending files in the queue" {
+		t.Fatalf("trim disabled = %v, hint = %q", c.trimEnable.Disabled(), c.startHint.Text)
+	}
+	drop(c, paths[2])
+	if got := queuedInputs(c); !slices.Equal(got, paths[2:]) || c.inputPath != paths[0] {
+		t.Fatalf("queue = %v, input = %q: the file must be appended", got, c.inputPath)
+	}
+
+	c.queue.Remove(c.queue.Items()[0].ID)
+	c.queueRunning = false
+	c.refresh()
+	if c.queueActive() || c.trimEnable.Disabled() {
+		t.Fatal("after the run an empty queue is single-file mode again")
+	}
+	drop(c, paths[1])
+	if c.inputPath != paths[1] || len(c.queue.Items()) != 0 {
+		t.Fatalf("input = %q, queue = %v", c.inputPath, c.queue.Items())
+	}
+}
+
+func TestAppendedCurrentInputIsHighlighted(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	paths := files(t, dir, "a.mkv", "b.mkv")
+	drop(c, paths...)
+	fynetest.Tap(c.queueRowViews[0].remove)
+
+	drop(c, paths[0])
+
+	if got := c.queueRowViews[1]; got.pick.Importance != widget.MediumImportance || !got.name.TextStyle.Bold {
+		t.Fatal("the row of the current input must be highlighted")
+	}
+}
+
+func TestSingleAppendedFileIsRemembered(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	paths := files(t, dir, "a.mkv", "b.mkv", "c.mkv")
+	drop(c, paths[:2]...)
+	drop(c, paths[2])
+	if want := []string{paths[2], paths[0]}; !slices.Equal(c.config.UI.RecentFiles, want) {
+		t.Fatalf("recent = %v, want %v", c.config.UI.RecentFiles, want)
+	}
+}
+
+func TestOverwriteAnswerStillRunsAfterFilesWereQueued(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	c.videoEncoder.Selected = "libx264"
+	c.audioMode.Selected = model.AudioCopy
+	c.subtitles.Selected = model.SubtitleNone
+	c.caps.Encoders = map[string]model.Encoder{"libx264": {Name: "libx264", Media: ffmpeg.MediaVideo}}
+	paths := files(t, dir, "a.mkv", "b.mkv", "c.mkv")
+	files(t, dir, "a_test.mkv")
+	drop(c, paths[0])
+	media := model.MediaInfo{Duration: 30e9, VideoStreams: []model.VideoStream{{Codec: "h264", Width: 1280, Height: 720}}}
+	c.media, c.inspecting = media, false
+	ran := make(chan []string, 1)
+	c.runStages = func(_ *transcode.RunControl, stages []transcode.Stage, _ transcode.Callbacks) error {
+		ran <- stages[0].Plan.Args
+		return nil
+	}
+
+	c.startConversion()
+	answer := overlayButton(t, c.window, "Overwrite")
+	drop(c, paths[1], paths[2])
+	fynetest.Tap(answer)
+
+	if c.runControl == nil {
+		t.Fatalf("the confirmed conversion did not start: %q", c.status.Text)
+	}
+	if args := <-ran; !slices.Contains(args, paths[0]) {
+		t.Fatalf("args = %v, want input %q", args, paths[0])
+	}
+	<-c.runDone
+}
+
 func TestQueueTooltipDoesNotGrowTheWindow(t *testing.T) {
 	c, dir, _ := queueTestController(t)
 	drop(c, files(t, dir, "a.mkv", "b.mkv")...)
@@ -676,5 +762,26 @@ func TestQueueTooltipDoesNotGrowTheWindow(t *testing.T) {
 		if !strings.HasSuffix(text, "…") {
 			t.Errorf("%s: a cut tooltip must say so: %q", name, text)
 		}
+	}
+}
+
+func TestQueueVideoFormFollowsTheUsersChoice(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	drop(c, files(t, dir, "a.mkv", "b.mkv")...)
+	c.inspecting = false
+	c.media = model.MediaInfo{AudioStreams: []model.AudioStream{{}}}
+	c.refresh()
+	if !c.videoFormBox.Visible() {
+		t.Fatal("the form must stay reachable while a queue exists")
+	}
+	c.userIncludeVideo = false
+	c.refresh()
+	if c.videoFormBox.Visible() {
+		t.Fatal("the user's choice hides the form")
+	}
+	c.userIncludeVideo = true
+	fynetest.Tap(c.queueClear)
+	if c.videoFormBox.Visible() {
+		t.Fatal("without a queue the form follows the input")
 	}
 }

@@ -42,8 +42,9 @@ type queueRow struct {
 	shown string
 }
 
-// queueActive reports whether files are queued.
-func (c *Controller) queueActive() bool { return len(c.queue.Items()) > 0 }
+// queueActive reports whether the window is in queue mode: files are queued,
+// or a queue run goes, even one whose rows were all removed meanwhile.
+func (c *Controller) queueActive() bool { return c.queueRunning || len(c.queue.Items()) > 0 }
 
 // buildQueuePanel creates the Input tab's queue panel, hidden until files
 // are queued.

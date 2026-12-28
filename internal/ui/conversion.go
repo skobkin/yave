@@ -69,7 +69,8 @@ func (c *Controller) refresh() {
 	// duration leaves trimming off until inspection completes. A queue
 	// has no single file to cut.
 	reason := trimUnavailableReason(c.inputPath, c.inspecting, c.media)
-	if len(queued) > 0 {
+	inQueue := c.queueActive()
+	if inQueue {
 		reason = "Trimming is unavailable while files are queued"
 	}
 	setStatusLabel(c.trimHint, reason)
@@ -97,7 +98,7 @@ func (c *Controller) refresh() {
 	c.updateProfileDirtyMarker()
 	c.updateQueuePanel(queued)
 	var startReason string
-	if len(queued) > 0 {
+	if inQueue {
 		startReason = queueBlockReason(queued, c.caps.FFmpegPath != "", c.numericFieldProblems())
 	} else {
 		startReason = startBlockReason(c.inputPath, c.inputEntry.Text, c.inspecting, c.caps.FFmpegPath != "", c.numericFieldProblems())
@@ -195,6 +196,8 @@ func (c *Controller) startConversion() {
 		return
 	}
 	existing := existingPaths(targets)
+	// Files queued while the overwrite dialog is open do not call this off:
+	// the user had already asked for this conversion.
 	start := func(approved map[string]bool) {
 		job, err := buildTrimExportJob(src, cp, resolved, approved)
 		if err != nil {
