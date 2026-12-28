@@ -793,6 +793,38 @@ func TestQueueVideoFormFollowsTheUsersChoice(t *testing.T) {
 	}
 }
 
+func TestQueueAudioFormFollowsTheUsersChoice(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	drop(c, files(t, dir, "silent.mkv", "b.mkv")...)
+	c.inspecting = false
+	c.media = model.MediaInfo{VideoStreams: []model.VideoStream{{Codec: "h264"}}}
+	c.refresh()
+
+	rows := func() string {
+		var names []string
+		for _, item := range c.audioFormItems() {
+			names = append(names, item.Text)
+		}
+		return strings.Join(names, ",")
+	}
+	if c.includeAudio.Checked {
+		t.Fatal("the checkbox must show what the selected file allows")
+	}
+	if got := rows(); !strings.HasPrefix(got, "Mode,") {
+		t.Errorf("rows = %q: the queue's audio settings are hidden by a silent file", got)
+	}
+	c.userIncludeAudio = false
+	c.refresh()
+	if got := rows(); got != "Subtitles" {
+		t.Errorf("rows = %q, want only the subtitles once audio is excluded", got)
+	}
+	c.userIncludeAudio = true
+	c.clearQueue()
+	if got := rows(); got != "Subtitles" {
+		t.Errorf("rows = %q, want only the subtitles for a single silent file", got)
+	}
+}
+
 func TestOpenQueueTooltipFollowsItsRow(t *testing.T) {
 	c, dir, _ := queueTestController(t)
 	c.window.SetContent(c.withTooltips(c.queuePanel))

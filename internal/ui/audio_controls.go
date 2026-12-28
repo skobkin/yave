@@ -73,10 +73,16 @@ func (c *Controller) rebuildAudioForm() {
 // across rebuilds, so no widget state is copied — only the row set
 // moves between Form instances.
 func (c *Controller) audioFormItems() []*widget.FormItem {
-	if c.includeAudio != nil && !c.includeAudio.Checked {
+	withVideo := c.includeVideo == nil || c.includeVideo.Checked
+	withAudio := c.includeAudio == nil || c.includeAudio.Checked
+	if c.queueActive() {
+		// The settings apply to every queued file, not to the selected one.
+		withVideo, withAudio = c.userIncludeVideo, c.userIncludeAudio
+	}
+	if !withAudio {
 		// Audio is not written: only the subtitle selector stays, and
 		// only while video is (subtitles are not processed without it).
-		if c.includeVideo != nil && !c.includeVideo.Checked {
+		if !withVideo {
 			return nil
 		}
 		return []*widget.FormItem{widget.NewFormItem("Subtitles", c.subtitles)}
