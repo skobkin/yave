@@ -41,11 +41,13 @@ steps:
       # the X11/Wayland/GL headers. The only such import is
       # fyne.io/fyne/v2/app in cmd/yave (Fyne's GLFW driver and go-gl), and no
       # code of ours is cgo-gated, so ./internal/... is checked identically
-      # with and without cgo. cmd/yave is a 26-line main and is left out here;
-      # the vet, test and build steps still compile it.
+      # with and without cgo. cmd/yave is only a small main and is left out
+      # here; the build step still compiles it.
       - export CGO_ENABLED=0
       - apk add --no-cache git
       - golangci-lint run ./internal/...
+      # The package-manager variant, built without self-update.
+      - golangci-lint run --build-tags no_selfupdate ./internal/...
 
   vet:
     image: golang:1.26-alpine
@@ -62,6 +64,7 @@ steps:
       # headers. The build step below still compiles cmd/yave with cgo.
       - export CGO_ENABLED=0
       - go vet ./internal/...
+      - go vet -tags no_selfupdate ./internal/...
 
   test:
     image: golang:1.26-alpine
@@ -78,6 +81,8 @@ steps:
       # headers. The build step below still compiles cmd/yave with cgo.
       - export CGO_ENABLED=0
       - go test ./internal/...
+      # Only internal/ui differs between the variants.
+      - go test -tags no_selfupdate ./internal/ui/...
 
   build:
     image: golang:1.26-alpine
