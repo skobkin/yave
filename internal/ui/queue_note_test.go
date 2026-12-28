@@ -280,3 +280,44 @@ func TestQueueBoundsAnFFmpegNote(t *testing.T) {
 		t.Errorf("note has %d runes", n)
 	}
 }
+
+func TestQueueSaysWhyAnOutputWasKept(t *testing.T) {
+	for _, tt := range []struct {
+		name, button, note string
+		during             func(h *runHarness)
+	}{
+		{"approved then changed", "Overwrite", "a_test.mkv changed during the conversion and was kept", func(h *runHarness) {
+			writeFile(h.t, h.path("a_test.mkv"), "somebody else's")
+		}},
+		{"approved then queued", "Overwrite", "a_test.mkv was queued during the conversion and was kept", func(h *runHarness) {
+			h.c.openInputs([]string{h.path("a_test.mkv")}, false)
+		}},
+		{"appeared", "", "a_test.mkv appeared during the conversion and was kept", func(h *runHarness) {
+			writeFile(h.t, h.path("a_test.mkv"), "somebody else's")
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newRunHarness(t)
+			if tt.button != "" {
+				writeFile(t, h.path("a_test.mkv"), "old")
+			}
+			h.queue("a.mkv", "b.mkv")
+			g := newGate()
+			h.encode = gatedEncode(g, "a.mkv")
+			h.start()
+			if tt.button != "" {
+				h.answer(tt.button)
+			}
+			<-g.reached
+			tt.during(h)
+			g.release <- struct{}{}
+			h.finish()
+			if note := h.item("a.mkv").Note; note != tt.note {
+				t.Errorf("note = %q, want %q", note, tt.note)
+			}
+			if !strings.Contains(h.c.log.Text, h.path("a_test.mkv")) || strings.Contains(h.c.log.Text, "declined") {
+				t.Errorf("log = %q", h.c.log.Text)
+			}
+		})
+	}
+}

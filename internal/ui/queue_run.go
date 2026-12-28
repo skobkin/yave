@@ -590,11 +590,25 @@ func (r *queueRun) guardPublication(job *trimExportJob, item queue.Item) {
 			continue
 		}
 		job.stages[i].Publish = func() error {
-			// The identity check comes last, closest to the rename.
-			if job.approved[path] && (r.takenBy(item)(path) || !r.asked.holds(path)) {
+			why := "appeared"
+			if job.approved[path] {
+				// The identity check comes last, closest to the rename.
+				switch {
+				case r.takenBy(item)(path):
+					why = "was queued"
+				case !r.asked.holds(path):
+					why = "changed"
+				default:
+					return publish()
+				}
 				delete(job.approved, path)
 			}
-			return publish()
+			err := publish()
+			if !errors.Is(err, os.ErrExist) {
+				return err
+			}
+			why += " during the conversion and was kept"
+			return &noteError{filepath.Base(path) + " " + why, fmt.Errorf("publish %s: %s: %w", path, why, os.ErrExist)}
 		}
 	}
 }

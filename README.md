@@ -109,7 +109,9 @@ question covers all of them before the first conversion (**Overwrite**,
 further answers. Overwriting never applies to:
 
 - another file in the queue, or an output the queue made from another file:
-  the new output gets a numbered name instead;
+  the new output gets a numbered name instead. A file you queue while something
+  is being converted is kept too: if that conversion was about to replace it,
+  the conversion fails;
 - a file the question did not name, or one that changed after you were asked:
   its conversion is skipped, or renamed if you chose Auto-rename. A file that
   appears or changes while the conversion is running is kept, and that
