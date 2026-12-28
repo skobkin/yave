@@ -1,0 +1,21 @@
+Input #0, matroska,webm, from 'insub.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:01.02, start: 0.000000, bitrate: 360 kb/s
+  Stream #0:0: Video: h264 (High), yuv420p(tv, progressive), 320x240 [SAR 1:1 DAR 4:3], 25 fps, 25 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 libx264
+      DURATION        : 00:00:01.000000000
+  Stream #0:1: Audio: aac (LC), 44100 Hz, mono, fltp
+    Metadata:
+      ENCODER         : Lavc63.24.100 aac
+      DURATION        : 00:00:01.023000000
+  Stream #0:2: Subtitle: subrip (srt)
+    Metadata:
+      DURATION        : 00:00:01.000000000
+Stream mapping:
+  Stream #0:0 -> #0:0 (copy)
+  Stream #0:2 -> #0:1 (copy)
+[mp4 @ 0x563bba0b10c0] Could not find tag for codec subrip in stream #1, codec not currently supported in container
+[out#0/mp4 @ 0x563bba098d40] Could not write header (incorrect codec parameters ?): Invalid argument
+Conversion failed!

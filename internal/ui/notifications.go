@@ -54,12 +54,14 @@ func runNotification(err error, input string, elapsed time.Duration, outputs []s
 	case errors.Is(err, context.Canceled):
 		return notifyCanceled, "Conversion canceled", partialStatus(name, published, total)
 	default:
-		return notifyFailed, "Conversion failed", name + ": " + truncateRunes(err.Error(), 200)
+		return notifyFailed, "Conversion failed", name + ": " + truncateReason(err.Error())
 	}
 }
 
-// truncateRunes shortens s to at most limit runes, adding an ellipsis.
-func truncateRunes(s string, limit int) string {
+// truncateReason shortens a failure's reason to what a row, a list or a
+// notification has room for, adding an ellipsis.
+func truncateReason(s string) string {
+	const limit = 200
 	runes := []rune(s)
 	if len(runes) <= limit {
 		return s

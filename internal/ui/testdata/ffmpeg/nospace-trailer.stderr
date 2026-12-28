@@ -1,0 +1,57 @@
+Input #0, matroska,webm, from 'in.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:01.02, start: 0.000000, bitrate: 359 kb/s
+  Stream #0:0: Video: h264 (High), yuv420p(tv, progressive), 320x240 [SAR 1:1 DAR 4:3], 25 fps, 25 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 libx264
+      DURATION        : 00:00:01.000000000
+  Stream #0:1: Audio: aac (LC), 44100 Hz, mono, fltp
+    Metadata:
+      ENCODER         : Lavc63.24.100 aac
+      DURATION        : 00:00:01.023000000
+[vost#0:0/libx264 @ 0x55682b46dac0] Discarding stream metadata 'DURATION' because the stream is being re-encoded. Use '-keep_metadata DURATION' to keep it.
+[aost#0:1/aac @ 0x55682b61f0c0] Discarding stream metadata 'DURATION' because the stream is being re-encoded. Use '-keep_metadata DURATION' to keep it.
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> h264 (libx264))
+  Stream #0:1 -> #0:1 (aac (native) -> aac (native))
+Press [q] to stop, [?] for help
+[libx264 @ 0x55682b469cc0] using SAR=1/1
+[libx264 @ 0x55682b469cc0] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[libx264 @ 0x55682b469cc0] profile High, level 1.3, 4:2:0, 8-bit
+[libx264 @ 0x55682b469cc0] 264 - core 165 - H.264/MPEG-4 AVC codec - Copyleft 2003-2025 - http://www.videolan.org/x264.html - options: cabac=1 ref=3 deblock=1:0:0 analyse=0x3:0x113 me=hex subme=7 psy=1 psy_rd=1.00:0.00 mixed_ref=1 me_range=16 chroma_me=1 trellis=1 8x8dct=1 cqm=0 deadzone=21,11 fast_pskip=1 chroma_qp_offset=-2 threads=7 lookahead_threads=1 sliced_threads=0 nr=0 decimate=1 interlaced=0 bluray_compat=0 constrained_intra=0 bframes=3 b_pyramid=2 b_adapt=1 b_bias=0 direct=1 weightb=1 open_gop=0 weightp=2 keyint=250 keyint_min=25 scenecut=40 intra_refresh=0 rc_lookahead=40 rc=crf mbtree=1 crf=23.0 qcomp=0.60 qpmin=0 qpmax=69 qpstep=4 ip_ratio=1.40 aq=1:1.00
+Output #0, matroska, to '/dev/full':
+  Metadata:
+    encoder         : Lavf63.16.100
+  Stream #0:0: Video: h264 (H264 / 0x34363248), yuv420p(tv, progressive), 320x240 [SAR 1:1 DAR 4:3], q=2-31, 25 fps, 1k tbn
+    Metadata:
+      encoder         : Lavc63.24.100 libx264
+    Side data:
+      CPB properties: bitrate max/min/avg: 0/0/0 buffer size: 0 vbv_delay: N/A
+  Stream #0:1: Audio: aac (LC) ([255][0][0][0] / 0x00FF), 44100 Hz, mono, fltp, 69 kb/s
+    Metadata:
+      encoder         : Lavc63.24.100 aac
+[out#0/matroska @ 0x55682b4c8900] Error writing trailer: No space left on device
+[out#0/matroska @ 0x55682b4c8900] Error closing file: No space left on device
+[out#0/matroska @ 0x55682b4c8900] video:34KiB audio:8KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: 3.050769%
+frame=   25 fps=0.0 q=-1.0 Lsize=      44KiB time=00:00:01.00 bitrate= 356.4kbits/s speed=30.4x elapsed=0:00:00.03
+[libx264 @ 0x55682b469cc0] frame I:1     Avg QP:21.24  size:  4477
+[libx264 @ 0x55682b469cc0] frame P:7     Avg QP:26.29  size:  1825
+[libx264 @ 0x55682b469cc0] frame B:17    Avg QP:31.45  size:   979
+[libx264 @ 0x55682b469cc0] consecutive B-frames:  4.0% 16.0%  0.0% 80.0%
+[libx264 @ 0x55682b469cc0] mb I  I16..4: 28.3% 47.3% 24.3%
+[libx264 @ 0x55682b469cc0] mb P  I16..4:  2.1%  4.4%  1.8%  P16..4: 17.3% 10.6%  5.7%  0.0%  0.0%    skip:58.1%
+[libx264 @ 0x55682b469cc0] mb B  I16..4:  0.1%  0.1%  0.2%  B16..8: 19.4%  7.0%  1.7%  direct: 2.4%  skip:69.3%  L0:54.5% L1:39.3% BI: 6.1%
+[libx264 @ 0x55682b469cc0] 8x8 transform intra:48.7% inter:33.9%
+[libx264 @ 0x55682b469cc0] coded y,uvDC,uvAC intra: 16.3% 38.5% 34.1% inter: 5.1% 14.6% 10.6%
+[libx264 @ 0x55682b469cc0] i16 v,h,dc,p: 71% 25%  4%  0%
+[libx264 @ 0x55682b469cc0] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 25% 21% 51%  0%  0%  0%  1%  0%  0%
+[libx264 @ 0x55682b469cc0] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 42% 24% 22%  2%  2%  1%  4%  2%  2%
+[libx264 @ 0x55682b469cc0] i8c dc,h,v,p: 56% 16% 27%  1%
+[libx264 @ 0x55682b469cc0] Weighted P-Frames: Y:0.0% UV:0.0%
+[libx264 @ 0x55682b469cc0] ref P L0: 57.7%  5.5% 23.0% 13.8%
+[libx264 @ 0x55682b469cc0] ref B L0: 86.4% 10.7%  2.9%
+[libx264 @ 0x55682b469cc0] ref B L1: 93.9%  6.1%
+[libx264 @ 0x55682b469cc0] kb/s:271.22
+[aac @ 0x55682b61f9c0] Qavg: 0.844  Tr: 2.2%  TNS(L): 0.0%  TNS(S): 0.0%  M/S: 0.0%  I/S: 0.0%  PNS: 0.0%
+Conversion failed!

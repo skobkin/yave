@@ -317,8 +317,10 @@ func (r *queueRun) check(ctx context.Context) (files []wantedOutput, problems []
 			continue
 		}
 		if result.problem != "" {
-			r.c.queue.SetNote(item.ID, "Will fail: "+result.problem)
-			problems = append(problems, queueProblem{item.Input, result.problem, result.tab})
+			reason := shortReason(result.problem, item.Input)
+			if r.c.queue.SetPendingNote(item.ID, "Will fail: "+reason) {
+				problems = append(problems, queueProblem{item.Input, reason, result.tab})
+			}
 			continue
 		}
 		files = append(files, wantedOutput{item, result.base})
@@ -462,7 +464,12 @@ func (r *queueRun) runItem(control *transcode.RunControl, item queue.Item) ([]st
 	case errors.As(err, &skip):
 		r.log.AppendLine("Skipped: " + skip.Reason)
 	default:
-		r.log.AppendLine("Failed: " + err.Error())
+		var noted *noteError
+		if !errors.As(err, &noted) {
+			noted = &noteError{shortReason(err.Error(), item.Input), err}
+		}
+		r.log.AppendLine("Failed: " + noted.full.Error())
+		err = noted
 	}
 	r.log.AppendLine("")
 	return outputs, err
@@ -508,14 +515,11 @@ func (r *queueRun) convert(control *transcode.RunControl, item queue.Item) ([]st
 	r.guardPublication(job, item)
 	writeJobLogHeader(r.log, job.stages, messages)
 
-	// FFmpeg says why it failed in its last line.
-	var lastLine string
+	var cause failureCause
 	run := func(control *transcode.RunControl, stages []transcode.Stage, cb transcode.Callbacks) error {
 		logLine := cb.OnLog
 		cb.OnLog = func(line string) {
-			if strings.TrimSpace(line) != "" {
-				lastLine = strings.TrimSpace(line)
-			}
+			cause.add(line)
 			logLine(line)
 		}
 		return r.settings.run(control, stages, cb)
@@ -534,8 +538,13 @@ func (r *queueRun) convert(control *transcode.RunControl, item queue.Item) ([]st
 		r.c.queueOutputs = append(r.c.queueOutputs, publishedOutput{output, item.Input})
 	}
 	var exit *exec.ExitError
-	if errors.As(err, &exit) && lastLine != "" {
-		err = fmt.Errorf("%w: %s", err, truncateRunes(lastLine, problemMaxReasonLen))
+	if errors.As(err, &exit) {
+		note := "FFmpeg failed, see the log"
+		if why := cause.String(); why != "" {
+			note = truncateReason(why)
+			err = fmt.Errorf("%w: %s", err, why)
+		}
+		err = &noteError{note, err}
 	}
 	return outputs, err
 }

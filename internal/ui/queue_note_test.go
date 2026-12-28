@@ -1,0 +1,130 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"git.skobk.in/skobkin/yave/internal/model"
+	"git.skobk.in/skobkin/yave/internal/transcode"
+)
+
+// The files in testdata/ffmpeg are what /usr/bin/ffmpeg 9.1 wrote to stderr.
+func TestFailureCause(t *testing.T) {
+	for name, want := range map[string]string{
+		"high444":         "x264 [error]: high profile doesn't support 4:4:4",
+		"ffv1webm":        "Only VP8 or VP9 or AV1 video and Vorbis or Opus audio and WebVTT subtitles are supported for WebM.",
+		"aacwebm":         "Only VP8 or VP9 or AV1 video and Vorbis or Opus audio and WebVTT subtitles are supported for WebM.",
+		"subsmp4":         "Could not find tag for codec subrip in stream #1, codec not currently supported in container",
+		"nospace-trailer": "Error writing trailer: No space left on device",
+		"nospace-muxing":  "Error submitting a packet to the muxer: No space left on device",
+		"corrupt":         "EBML header parsing failed",
+		"locked":          "Error opening input: Permission denied",
+		"truncated":       "Cannot determine format of input 0:0 after EOF",
+		"odd":             "width not divisible by 2 (321x241)",
+		"badrate":         "Invalid chars 'q' at the end of expression '12q'",
+		"nodir":           "Error opening output /nonexistent/x.mkv: No such file or directory",
+		"vaapi":           "No VA display found for device /dev/dri/renderD999.",
+		"nvenc":           "Cannot load libcuda.so.1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			var cause failureCause
+			for _, line := range strings.Split(readFile(t, filepath.Join("testdata", "ffmpeg", name+".stderr")), "\n") {
+				cause.add(line)
+			}
+			if got := cause.String(); got != want {
+				t.Errorf("cause = %q, want %q", got, want)
+			}
+		})
+	}
+	t.Run("nothing looks like an error", func(t *testing.T) {
+		var cause failureCause
+		for _, line := range []string{"  Duration: 1", "something odd", "[libx264 @ 0x1] kb/s:271.22", "frame=    0 fps=0.0", "Conversion failed!", ""} {
+			cause.add(line)
+		}
+		if got := cause.String(); got != "something odd" {
+			t.Errorf("cause = %q", got)
+		}
+	})
+}
+
+func TestQueueNotesLeadWithTheCause(t *testing.T) {
+	probeError := func(input string) error {
+		return fmt.Errorf("inspect media %q with ffprobe: %s", input,
+			"[mov,mp4,m4a,3gp,3g2,mj2 @ 0x55] moov atom not found\n"+input+": Invalid data found when processing input")
+	}
+	t.Run("probe", func(t *testing.T) {
+		h := newRunHarness(t)
+		h.queue("a.mkv", "bad.mkv")
+		h.probe = func(_ context.Context, input string) (model.MediaInfo, error) {
+			if filepath.Base(input) == "bad.mkv" {
+				return model.MediaInfo{}, probeError(input)
+			}
+			return videoMedia(), nil
+		}
+		g := newGate()
+		h.encode = gatedEncode(g, "a.mkv")
+		h.start()
+		<-g.reached
+		if note := h.item("bad.mkv").Note; note != "Will fail: moov atom not found" {
+			t.Errorf("note before its turn = %q", note)
+		}
+		g.release <- struct{}{}
+		h.finish()
+		if note := h.item("bad.mkv").Note; note != "moov atom not found" {
+			t.Errorf("note = %q", note)
+		}
+		full := "Failed: inspect media " + fmt.Sprintf("%q", h.path("bad.mkv"))
+		if !strings.Contains(h.c.log.Text, full) || !strings.Contains(h.c.log.Text, "Invalid data found") {
+			t.Errorf("log lost the full text:\n%s", h.c.log.Text)
+		}
+	})
+	t.Run("cannot start", func(t *testing.T) {
+		h := newRunHarness(t)
+		h.queue("a.mkv", "b.mkv")
+		h.probe = func(_ context.Context, input string) (model.MediaInfo, error) {
+			return model.MediaInfo{}, probeError(input)
+		}
+		h.start()
+		h.finish()
+		if text := h.dialogText(); !strings.Contains(text, "a.mkv: moov atom not found") || strings.Contains(text, h.dir) {
+			t.Errorf("dialog = %q", text)
+		}
+	})
+	t.Run("ffmpeg", func(t *testing.T) {
+		h := newRunHarness(t)
+		captured, err := filepath.Abs(filepath.Join("testdata", "ffmpeg", "high444.stderr"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.c.config.FFmpeg.FFmpegPath = writeScript(t, h.dir, "ffmpeg", `cat '`+captured+`' >&2; exit 234`)
+		h.c.runStages = (transcode.Runner{}).RunSequence
+		h.queue("a.mkv", "b.mkv")
+		h.start()
+		h.finish()
+		h.wantStatuses("failed failed")
+		const cause = "x264 [error]: high profile doesn't support 4:4:4"
+		if note := h.item("a.mkv").Note; note != cause {
+			t.Errorf("note = %q", note)
+		}
+		if got := h.c.queueRowViews[0].status.Text; !strings.HasSuffix(got, cause) || strings.Contains(got, "exit status") {
+			t.Errorf("row = %q", got)
+		}
+		if !strings.Contains(h.c.log.Text, "exit status 234: "+cause) || !strings.Contains(h.c.log.Text, "Conversion failed!") {
+			t.Errorf("log = %q", h.c.log.Text)
+		}
+	})
+	t.Run("ffmpeg that says nothing", func(t *testing.T) {
+		h := newRunHarness(t)
+		h.c.config.FFmpeg.FFmpegPath = writeScript(t, h.dir, "ffmpeg", `exit 1`)
+		h.c.runStages = (transcode.Runner{}).RunSequence
+		h.queue("a.mkv", "b.mkv")
+		h.start()
+		h.finish()
+		if note := h.item("a.mkv").Note; note != "FFmpeg failed, see the log" {
+			t.Errorf("note = %q", note)
+		}
+	})
+}

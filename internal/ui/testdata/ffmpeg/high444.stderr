@@ -1,0 +1,29 @@
+Input #0, matroska,webm, from 'in444.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:01.02, start: 0.000000, bitrate: 338 kb/s
+  Stream #0:0: Video: h264 (High 4:4:4 Predictive), yuv444p(tv, progressive), 320x240 [SAR 1:1 DAR 4:3], 25 fps, 25 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 libx264
+      DURATION        : 00:00:01.000000000
+  Stream #0:1: Audio: aac (LC), 44100 Hz, mono, fltp
+    Metadata:
+      ENCODER         : Lavc63.24.100 aac
+      DURATION        : 00:00:01.023000000
+[vost#0:0/libx264 @ 0x5560a21bd500] Discarding stream metadata 'DURATION' because the stream is being re-encoded. Use '-keep_metadata DURATION' to keep it.
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> h264 (libx264))
+Press [q] to stop, [?] for help
+x264 [error]: high profile doesn't support 4:4:4
+[libx264 @ 0x5560a20ccd40] Error setting profile high.
+[libx264 @ 0x5560a20ccd40] Possible profiles: baseline main high high10 high422 high444
+[vost#0:0/libx264 @ 0x5560a21bd500] [enc:libx264 @ 0x5560a20ce480] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.
+[vf#0:0 @ 0x5560a20d1280] Error sending frames to consumers: Invalid argument
+[vf#0:0 @ 0x5560a20d1280] Task finished with error: Invalid argument
+[vf#0:0 @ 0x5560a20d1280] Terminating thread with error: Invalid argument
+[vost#0:0/libx264 @ 0x5560a21bd500] [enc:libx264 @ 0x5560a20ce480] Could not open encoder before EOF
+[vost#0:0/libx264 @ 0x5560a21bd500] Task finished with error: Invalid argument
+[vost#0:0/libx264 @ 0x5560a21bd500] Terminating thread with error: Invalid argument
+[out#0/matroska @ 0x5560a20ce380] Nothing was written into output file, because at least one of its streams received no packets.
+frame=    0 fps=0.0 q=0.0 Lsize=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00
+Conversion failed!

@@ -1,0 +1,15 @@
+Input #0, matroska,webm, from 'in.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:01.02, start: 0.000000, bitrate: 359 kb/s
+  Stream #0:0: Video: h264 (High), yuv420p(tv, progressive), 320x240 [SAR 1:1 DAR 4:3], 25 fps, 25 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 libx264
+      DURATION        : 00:00:01.000000000
+  Stream #0:1: Audio: aac (LC), 44100 Hz, mono, fltp
+    Metadata:
+      ENCODER         : Lavc63.24.100 aac
+      DURATION        : 00:00:01.023000000
+[out#0/matroska @ 0x562ceccd9c80] Error opening output /nonexistent/x.mkv: No such file or directory
+Error opening output file /nonexistent/x.mkv.
+Error opening output files: No such file or directory

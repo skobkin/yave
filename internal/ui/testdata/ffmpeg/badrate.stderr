@@ -1,0 +1,18 @@
+Input #0, matroska,webm, from 'in.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:01.02, start: 0.000000, bitrate: 359 kb/s
+  Stream #0:0: Video: h264 (High), yuv420p(tv, progressive), 320x240 [SAR 1:1 DAR 4:3], 25 fps, 25 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 libx264
+      DURATION        : 00:00:01.000000000
+  Stream #0:1: Audio: aac (LC), 44100 Hz, mono, fltp
+    Metadata:
+      ENCODER         : Lavc63.24.100 aac
+      DURATION        : 00:00:01.023000000
+[libx264 @ 0x55a63176fcc0] [Eval @ 0x7ffd15b4a730] Invalid chars 'q' at the end of expression '12q'
+[libx264 @ 0x55a63176fcc0] Unable to parse "b" option value "12q"
+[libx264 @ 0x55a63176fcc0] Error setting option b to value 12q.
+[vost#0:0/libx264 @ 0x55a631773b80] Error applying encoder options: Invalid argument
+Error opening output file h.mkv.
+Error opening output files: Invalid argument

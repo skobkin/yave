@@ -894,7 +894,7 @@ func TestQueueFailureNamesFFmpegsLastLine(t *testing.T) {
 	h.finish()
 
 	h.wantStatuses("failed pending")
-	if note := h.item("a.mkv").Note; !strings.HasSuffix(note, "exit status 1: a.mkv: Invalid data found") {
+	if note := h.item("a.mkv").Note; note != "a.mkv: Invalid data found" {
 		t.Errorf("note = %q", note)
 	}
 	if !strings.HasPrefix(h.c.status.Text, "Queue stopped on the first error after ") || !strings.HasSuffix(h.c.status.Text, ": 1 failed, 1 pending") {

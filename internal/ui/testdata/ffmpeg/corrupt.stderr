@@ -1,0 +1,6 @@
+[in#0 @ 0x55f030a00300] Format matroska,webm detected only with low score of 1, misdetection possible!
+Truncating packet of size 11051 to 3997
+[in#0 @ 0x55f030a00300] EBML header parsing failed
+[in#0 @ 0x55f030a00000] Error opening input: Invalid data found when processing input
+Error opening input file corrupt.mkv.
+Error opening input files: Invalid data found when processing input

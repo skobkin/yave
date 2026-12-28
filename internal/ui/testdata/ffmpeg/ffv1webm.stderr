@@ -1,0 +1,13 @@
+Input #0, matroska,webm, from 'inffv1.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:01.00, start: 0.000000, bitrate: 1505 kb/s
+  Stream #0:0: Video: ffv1, yuv420p(tv, progressive), 320x240, SAR 1:1 DAR 4:3, 25 fps, 25 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 ffv1
+      DURATION        : 00:00:01.000000000
+Stream mapping:
+  Stream #0:0 -> #0:0 (copy)
+[webm @ 0x564ebb713000] Only VP8 or VP9 or AV1 video and Vorbis or Opus audio and WebVTT subtitles are supported for WebM.
+[out#0/webm @ 0x564ebb712f00] Could not write header (incorrect codec parameters ?): Invalid argument
+Conversion failed!

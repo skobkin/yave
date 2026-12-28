@@ -278,8 +278,6 @@ func forecastOverwrites(files []wantedOutput, items []queue.Item, published []pu
 // queueProblem is a file that failed the check.
 type queueProblem struct{ input, reason, tab string }
 
-const problemMaxReasonLen = 200
-
 // cannotStartMessage lists why no queued file can be converted, bounded in
 // both directions, and the tab of the first problem that has one.
 func cannotStartMessage(problems []queueProblem) (message, tab string) {
@@ -290,7 +288,7 @@ func cannotStartMessage(problems []queueProblem) (message, tab string) {
 		}
 		switch {
 		case i < noticeMaxNames:
-			lines = append(lines, shortName(p.input)+": "+truncateRunes(oneLine(p.reason), problemMaxReasonLen))
+			lines = append(lines, shortName(p.input)+": "+p.reason)
 		case i == noticeMaxNames:
 			lines = append(lines, fmt.Sprintf("…and %d more", len(problems)-i))
 		}

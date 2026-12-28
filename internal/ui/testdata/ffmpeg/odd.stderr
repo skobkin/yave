@@ -1,0 +1,29 @@
+Input #0, matroska,webm, from 'in.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:01.02, start: 0.000000, bitrate: 359 kb/s
+  Stream #0:0: Video: h264 (High), yuv420p(tv, progressive), 320x240 [SAR 1:1 DAR 4:3], 25 fps, 25 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 libx264
+      DURATION        : 00:00:01.000000000
+  Stream #0:1: Audio: aac (LC), 44100 Hz, mono, fltp
+    Metadata:
+      ENCODER         : Lavc63.24.100 aac
+      DURATION        : 00:00:01.023000000
+[vost#0:0/libx264 @ 0x55b97f3d3b80] Discarding stream metadata 'DURATION' because the stream is being re-encoded. Use '-keep_metadata DURATION' to keep it.
+[aost#0:1/libvorbis @ 0x55b97f585440] Discarding stream metadata 'DURATION' because the stream is being re-encoded. Use '-keep_metadata DURATION' to keep it.
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> h264 (libx264))
+  Stream #0:1 -> #0:1 (aac (native) -> vorbis (libvorbis))
+Press [q] to stop, [?] for help
+[libx264 @ 0x55b97f3cfcc0] width not divisible by 2 (321x241)
+[vost#0:0/libx264 @ 0x55b97f3d3b80] [enc:libx264 @ 0x55b97f43bbc0] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.
+[vf#0:0 @ 0x55b97f3d4480] Error sending frames to consumers: Generic error in an external library
+[vf#0:0 @ 0x55b97f3d4480] Task finished with error: Generic error in an external library
+[vf#0:0 @ 0x55b97f3d4480] Terminating thread with error: Generic error in an external library
+[vost#0:0/libx264 @ 0x55b97f3d3b80] [enc:libx264 @ 0x55b97f43bbc0] Could not open encoder before EOF
+[vost#0:0/libx264 @ 0x55b97f3d3b80] Task finished with error: Invalid argument
+[vost#0:0/libx264 @ 0x55b97f3d3b80] Terminating thread with error: Invalid argument
+[out#0/matroska @ 0x55b97f42ed00] Nothing was written into output file, because at least one of its streams received no packets.
+frame=    0 fps=0.0 q=0.0 Lsize=       0KiB time=00:00:00.32 bitrate=   0.0kbits/s speed=37.8x elapsed=0:00:00.00
+Conversion failed!

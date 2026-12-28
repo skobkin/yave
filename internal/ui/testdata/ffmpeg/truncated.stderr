@@ -1,0 +1,31 @@
+[in#0/matroska,webm @ 0x564267bd7300] File ended prematurely
+[in#0/matroska,webm @ 0x564267bd7300] Could not find codec parameters for stream 0 (Video: h264, none(tv, progressive), 320x240): unspecified pixel format
+Consider increasing the value for the 'analyzeduration' (0) and 'probesize' (5000000) options
+Input #0, matroska,webm, from 'trunc.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:01.02, bitrate: 23 kb/s
+  Stream #0:0: Video: h264, none(tv, progressive), 320x240, SAR 1:1 DAR 4:3, 25 fps, 25 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 libx264
+      DURATION        : 00:00:01.000000000
+  Stream #0:1: Audio: aac, 44100 Hz, mono, fltp
+    Metadata:
+      ENCODER         : Lavc63.24.100 aac
+      DURATION        : 00:00:01.023000000
+[vost#0:0/libx264 @ 0x564267c4e500] Discarding stream metadata 'DURATION' because the stream is being re-encoded. Use '-keep_metadata DURATION' to keep it.
+[aost#0:1/libvorbis @ 0x564267d66200] Discarding stream metadata 'DURATION' because the stream is being re-encoded. Use '-keep_metadata DURATION' to keep it.
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> h264 (libx264))
+  Stream #0:1 -> #0:1 (aac (native) -> vorbis (libvorbis))
+Press [q] to stop, [?] for help
+[vf#0:0 @ 0x564267c4e780] Cannot determine format of input 0:0 after EOF
+[vf#0:0 @ 0x564267c4e780] Task finished with error: Invalid data found when processing input
+[vf#0:0 @ 0x564267c4e780] Terminating thread with error: Invalid data found when processing input
+[af#0:1 @ 0x564267d681c0] No filtered frames for output stream, trying to initialize anyway.
+[vost#0:0/libx264 @ 0x564267c4e500] [enc:libx264 @ 0x564267c4af00] Could not open encoder before EOF
+[vost#0:0/libx264 @ 0x564267c4e500] Task finished with error: Invalid argument
+[vost#0:0/libx264 @ 0x564267c4e500] Terminating thread with error: Invalid argument
+[out#0/matroska @ 0x564267c4ac00] Nothing was written into output file, because at least one of its streams received no packets.
+frame=    0 fps=0.0 q=0.0 Lsize=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00
+Conversion failed!
