@@ -29,15 +29,21 @@ import (
 // capability-aware selection cannot run; the pick is best-effort, and
 // validation fails open the same way for an empty device there.
 func (c *Controller) resolveAutoVAAPI(encoderName, profile string) (choice vaapi.DeviceChoice, ok bool) {
-	required, ok := encoder.RequiredVAProfiles(encoderName, profile, c.media)
+	return resolveAutoVAAPI(c.caps, c.media, encoderName, profile)
+}
+
+// resolveAutoVAAPI is the automatic device choice for the given
+// capabilities and input media.
+func resolveAutoVAAPI(caps model.Capabilities, media model.MediaInfo, encoderName, profile string) (choice vaapi.DeviceChoice, ok bool) {
+	required, ok := encoder.RequiredVAProfiles(encoderName, profile, media)
 	if !ok || len(required) == 0 {
 		return vaapi.DeviceChoice{}, false
 	}
-	choice = vaapi.SelectDevice(c.caps.RenderNodes, c.caps.VAAPIDevices, required)
-	if choice.Status == vaapi.DeviceNoNodes && len(c.caps.GPUAdapters) > 0 {
+	choice = vaapi.SelectDevice(caps.RenderNodes, caps.VAAPIDevices, required)
+	if choice.Status == vaapi.DeviceNoNodes && len(caps.GPUAdapters) > 0 {
 		choice = vaapi.DeviceChoice{
 			Status: vaapi.DeviceSelected,
-			Path:   strconv.Itoa(c.caps.GPUAdapters[0].Index),
+			Path:   strconv.Itoa(caps.GPUAdapters[0].Index),
 		}
 	}
 	return choice, true

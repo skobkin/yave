@@ -63,7 +63,12 @@ func missingStreams(inputPath string, inspecting bool, media model.MediaInfo) (n
 // from the widgets: a missing stream is excluded regardless of the saved
 // choice. The saved profile itself is never modified.
 func (c *Controller) withStreamOverrides(p model.Profile) model.Profile {
-	noVideo, noAudio := missingStreams(c.inputPath, c.inspecting, c.media)
+	return withStreamOverrides(p, c.inputPath, c.inspecting, c.media)
+}
+
+// withStreamOverrides applies the job-level overrides for the given input.
+func withStreamOverrides(p model.Profile, inputPath string, inspecting bool, media model.MediaInfo) model.Profile {
+	noVideo, noAudio := missingStreams(inputPath, inspecting, media)
 	p.ExcludeVideo = p.ExcludeVideo || noVideo
 	p.ExcludeAudio = p.ExcludeAudio || noAudio
 	return p

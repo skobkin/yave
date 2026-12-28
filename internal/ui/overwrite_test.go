@@ -37,6 +37,18 @@ func TestFreeOutputBase(t *testing.T) {
 	}
 }
 
+func TestFreeOutputBaseExceptSkipsTakenTargets(t *testing.T) {
+	dir := t.TempDir()
+	parts := func(base string) []string {
+		return []string{templates.SegmentPath(base, 1, 2), templates.SegmentPath(base, 2, 2)}
+	}
+	taken := func(path string) bool { return path == filepath.Join(dir, "out_1_part02.mkv") }
+	got, ok := freeOutputBaseExcept(filepath.Join(dir, "out.mkv"), filepath.Join(dir, "in.mkv"), parts, taken)
+	if !ok || got != filepath.Join(dir, "out_2.mkv") {
+		t.Fatalf("got %q ok=%v", got, ok)
+	}
+}
+
 func TestFreeOutputBaseNeverPicksTheInput(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "out_1.mkv") // the input itself looks like the first free name

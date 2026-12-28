@@ -161,11 +161,16 @@ func (c *Controller) videoProfileValue() string {
 // validation (which resolves the same way internally), and the actual
 // run always agree.
 func (c *Controller) commandProfile() model.Profile {
-	p := c.withStreamOverrides(c.profileFromWidgets())
+	return commandProfile(c.withStreamOverrides(c.profileFromWidgets()), c.media, c.caps)
+}
+
+// commandProfile materializes the automatic VAAPI device of p, which
+// already carries the stream overrides of the input described by media.
+func commandProfile(p model.Profile, media model.MediaInfo, caps model.Capabilities) model.Profile {
 	if strings.TrimSpace(p.Video.VAAPIDevice) != "" {
 		return p
 	}
-	choice, ok := c.resolveAutoVAAPI(p.Video.Encoder, p.Video.Profile)
+	choice, ok := resolveAutoVAAPI(caps, media, p.Video.Encoder, p.Video.Profile)
 	if ok && choice.Path != "" {
 		p.Video.VAAPIDevice = choice.Path
 	}

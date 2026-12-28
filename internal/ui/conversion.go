@@ -259,22 +259,72 @@ func (c *Controller) showRunError(status, message string) {
 	c.setProgressVisible(false)
 }
 
+// runStagesFunc executes a staged conversion sequence.
+type runStagesFunc func(*transcode.RunControl, []transcode.Stage, transcode.Callbacks) error
+
 // runJob starts a staged export job. The job carries every stage's
 // command, duration, and publication closure plus the config snapshot,
-// so nothing below this point touches mutable controller state. The
-// published-output tally counts stages whose OutputPath the runner
-// reports as successfully published — join-mode intermediates (empty
-// OutputPath) are never counted and never described as published.
+// so nothing below this point touches mutable controller state.
 func (c *Controller) runJob(job *trimExportJob, messages []string) {
+	control := transcode.NewRunControl()
+	// The input stays selectable during a run; notifications must name the
+	// file this job is converting, not whatever is selected at the end.
+	runDone := c.beginRun(control, c.inputPath, runPhaseText(job.stages[0].Label, len(job.stages)))
+	runStarted := time.Now()
+	durationKnown := job.durationKnown()
+
+	preview := job.stages[0].Plan.Preview
+	if len(job.stages) > 1 {
+		preview += "\n\n" + stagedExportNote(len(job.stages))
+	}
+	c.command.SetText(preview)
+
+	runLog := c.beginRunLog()
+	writeJobLogHeader(runLog, job.stages, messages)
+	initialLog, _ := runLog.LiveSnapshot()
+	c.setLogText(initialLog)
+	stopLogUpdates := c.startRunLogUpdates(runLog, control)
+
+	runStages := c.runStages
+	go func() {
+		// quitApplication waits on this after Terminate: cleanup below
+		// must run before the process exits (see quitApplication).
+		defer close(runDone)
+		published, err := executeJob(runStages, control, job, runLog, func(p model.Progress, phase string) {
+			c.dispatchUI(func() {
+				c.runView.set(runFiguresFor(p, time.Since(runStarted), durationKnown))
+				c.setTrayProgress(p.Percentage)
+				// "Canceling…" / "Terminating…" own the line once asked for.
+				if c.runControl == control && c.cancelStage == cancellationRunning && c.status.Text != phase {
+					c.status.SetText(phase)
+				}
+				c.setRunProgressTitle(percentValue(p.Percentage))
+			})
+		})
+		close(stopLogUpdates)
+		_ = runLog.Close()
+		finalLog, _ := runLog.LiveSnapshot()
+		c.dispatchUI(func() {
+			if c.runControl != control {
+				return
+			}
+			c.endRun(finalLog)
+			c.setRunResult(err, published, len(job.outputs), time.Since(runStarted), job.outputs)
+			c.refresh()
+		})
+	}()
+}
+
+// beginRun puts the UI into the running state under control. input is the
+// file notifications will name and status the first phase text. The caller
+// closes the returned channel once the run goroutine has cleaned up.
+func (c *Controller) beginRun(control conversionControl, input, status string) chan struct{} {
 	// An export owns the CPU and the preview display: playback stops
 	// before it starts and stays unavailable until it finishes.
 	c.cancelPlayback()
 	c.cancelAnalysisWork()
-	control := transcode.NewRunControl()
 	c.runControl = control
-	// The input stays selectable during a run; notifications must name the
-	// file this job is converting, not whatever is selected at the end.
-	c.runInput = c.inputPath
+	c.runInput = input
 	c.updateRetryDetect()
 	c.cancelStage = cancellationRunning
 	c.cancelSince = time.Time{}
@@ -283,50 +333,46 @@ func (c *Controller) runJob(job *trimExportJob, messages []string) {
 	setShown(c.startHint, false)
 	c.cancel.SetText("Cancel")
 	c.cancel.Enable()
-	c.status.SetText(runPhaseText(job.stages[0].Label, len(job.stages)))
+	c.status.SetText(status)
 	c.runView.reset()
 	c.setTrayProgress(0)
 	c.setProgressVisible(true)
 	c.hideRunActions()
 	c.setRunProgressTitle(0)
-	runStarted := time.Now()
-	durationKnown := true
-	for _, stage := range job.stages {
-		if stage.Duration <= 0 {
-			durationKnown = false
-		}
-	}
-	stagesDone := 0
+	runDone := make(chan struct{})
+	c.runDone = runDone
+	return runDone
+}
 
-	stages := job.stages
-	preview := stages[0].Plan.Preview
-	if len(stages) > 1 {
-		preview += "\n\n" + stagedExportNote(len(stages))
-	}
-	c.command.SetText(preview)
+// endRun returns the UI from the running state and shows the complete log.
+// The caller reports the result and refreshes afterwards.
+func (c *Controller) endRun(finalLog string) {
+	c.stopCancelTimer()
+	c.runControl = nil
+	c.activeRunLog = nil
+	c.cancelStage = cancellationRunning
+	c.cancelSince = time.Time{}
+	c.cancel.SetText("Cancel")
+	c.cancel.Disable()
+	c.setLogText(finalLog)
+}
 
-	// Warnings deduplicate across plans: every segment of a
-	// subtitle-carrying input repeats the skip warning, and once is
-	// enough.
-	seen := make(map[string]bool)
-	var warnings []string
-	for _, stage := range stages {
-		for _, warning := range stage.Plan.Warnings {
-			if !seen[warning] {
-				seen[warning] = true
-				warnings = append(warnings, warning)
-			}
-		}
-	}
-
-	runLog, logErr := openLastRunLog()
+// beginRunLog opens the log of a new run. A log file that cannot be
+// written is reported in the log itself, which then lives in memory only.
+func (c *Controller) beginRunLog() *runLog {
+	runLog, err := openLastRunLog()
 	c.activeRunLog = runLog
-	if logErr == nil {
+	if err != nil {
+		runLog.AppendLine("Warning: complete conversion log is unavailable: " + err.Error())
+	} else {
 		c.openLog.Enable()
 	}
-	if logErr != nil {
-		runLog.AppendLine("Warning: complete conversion log is unavailable: " + logErr.Error())
-	}
+	return runLog
+}
+
+// writeJobLogHeader writes a job's commands, plan warnings, and messages,
+// followed by an empty line.
+func writeJobLogHeader(runLog *runLog, stages []transcode.Stage, messages []string) {
 	if len(stages) == 1 {
 		runLog.AppendLine("Command: " + stages[0].Plan.Preview)
 	} else {
@@ -334,80 +380,65 @@ func (c *Controller) runJob(job *trimExportJob, messages []string) {
 			runLog.AppendLine(fmt.Sprintf("Command (%d of %d): %s", i+1, len(stages), stage.Plan.Preview))
 		}
 	}
-	for _, warning := range warnings {
-		runLog.AppendLine("Warning: " + warning)
+	// Warnings deduplicate across plans: every segment of a
+	// subtitle-carrying input repeats the skip warning, and once is
+	// enough.
+	seen := make(map[string]bool)
+	for _, stage := range stages {
+		for _, warning := range stage.Plan.Warnings {
+			if !seen[warning] {
+				seen[warning] = true
+				runLog.AppendLine("Warning: " + warning)
+			}
+		}
 	}
 	for _, message := range messages {
 		runLog.AppendLine(message)
 	}
 	runLog.AppendLine("")
-	initialLog, _ := runLog.LiveSnapshot()
-	c.setLogText(initialLog)
-	stopLogUpdates := c.startRunLogUpdates(runLog, control)
+}
 
-	published := 0
-	runDone := make(chan struct{})
-	c.runDone = runDone
-	go func() {
-		// quitApplication waits on this after Terminate: cleanup below
-		// must run before the process exits (see quitApplication).
-		defer close(runDone)
-		err := c.runStages(control, job.stages, transcode.Callbacks{
-			OnLog: func(line string) {
-				runLog.AppendLine(line)
-			},
-			OnProgress: func(p model.Progress) {
-				phase := runPhaseText(job.stages[min(stagesDone, len(job.stages)-1)].Label, len(job.stages))
-				c.dispatchUI(func() {
-					c.runView.set(runFiguresFor(p, time.Since(runStarted), durationKnown))
-					c.setTrayProgress(p.Percentage)
-					// "Canceling…" / "Terminating…" own the line once asked for.
-					if c.runControl == control && c.cancelStage == cancellationRunning && c.status.Text != phase {
-						c.status.SetText(phase)
-					}
-					c.setRunProgressTitle(percentValue(p.Percentage))
-				})
-			},
-			OnStageDone: func(_ int, _ int, stage transcode.Stage, err error) {
-				stagesDone++
-				if err != nil {
-					// The failure is reported by the returned error and
-					// the status line; no per-stage line needed.
-					return
-				}
-				if stage.OutputPath != "" {
-					runLog.AppendLine(stage.Label + " published → " + stage.OutputPath)
-					published++
-					return
-				}
-				// Processing-only stage (join intermediates): staging is
-				// deliberately not described as published.
-				runLog.AppendLine(stage.Label + " encoded → " + stage.Plan.OutputPath)
-			},
-		})
-		close(stopLogUpdates)
-		job.cleanup()
-		for _, warning := range job.warnings.drain() {
-			runLog.AppendLine("Warning: " + warning)
-		}
-		_ = runLog.Close()
-		finalLog, _ := runLog.LiveSnapshot()
-		c.dispatchUI(func() {
-			if c.runControl != control {
+// executeJob runs the job's stages, removes its staging directory, and
+// appends publication warnings to the log. published counts the user
+// outputs written: join intermediates (empty OutputPath) are never counted
+// and never described as published.
+//
+// It touches no controller or widget state, so it may run on any
+// goroutine; report is called from the runner's goroutine with each
+// progress update and the current phase text.
+func executeJob(run runStagesFunc, control *transcode.RunControl, job *trimExportJob, runLog *runLog,
+	report func(p model.Progress, phase string),
+) (published int, err error) {
+	stagesDone := 0
+	err = run(control, job.stages, transcode.Callbacks{
+		OnLog: func(line string) {
+			runLog.AppendLine(line)
+		},
+		OnProgress: func(p model.Progress) {
+			report(p, runPhaseText(job.stages[min(stagesDone, len(job.stages)-1)].Label, len(job.stages)))
+		},
+		OnStageDone: func(_ int, _ int, stage transcode.Stage, err error) {
+			stagesDone++
+			if err != nil {
+				// The failure is reported by the returned error and
+				// the status line; no per-stage line needed.
 				return
 			}
-			c.stopCancelTimer()
-			c.runControl = nil
-			c.activeRunLog = nil
-			c.cancelStage = cancellationRunning
-			c.cancelSince = time.Time{}
-			c.cancel.SetText("Cancel")
-			c.cancel.Disable()
-			c.setLogText(finalLog)
-			c.setRunResult(err, published, len(job.outputs), time.Since(runStarted), job.outputs)
-			c.refresh()
-		})
-	}()
+			if stage.OutputPath != "" {
+				runLog.AppendLine(stage.Label + " published → " + stage.OutputPath)
+				published++
+				return
+			}
+			// Processing-only stage (join intermediates): staging is
+			// deliberately not described as published.
+			runLog.AppendLine(stage.Label + " encoded → " + stage.Plan.OutputPath)
+		},
+	})
+	job.cleanup()
+	for _, warning := range job.warnings.drain() {
+		runLog.AppendLine("Warning: " + warning)
+	}
+	return published, err
 }
 
 func (c *Controller) startRunLogUpdates(runLog *runLog, control conversionControl) chan struct{} {
@@ -547,10 +578,15 @@ func (c *Controller) stopCancelTimer() {
 // templateRequest gathers the output-template values for profile p from
 // the current input.
 func (c *Controller) templateRequest(p model.Profile, at time.Time) templates.Request {
-	width, height := dimensions(p, c.media)
+	return templateRequest(p, c.inputPath, c.media, at)
+}
+
+// templateRequest gathers the output-template values for one input.
+func templateRequest(p model.Profile, inputPath string, media model.MediaInfo, at time.Time) templates.Request {
+	width, height := dimensions(p, media)
 	ext, codec, videoSettings, audioSettings := templateFields(p)
 	return templates.Request{
-		InputPath: c.inputPath, Extension: ext, Profile: p.Name,
+		InputPath: inputPath, Extension: ext, Profile: p.Name,
 		Codec: codec, Width: width, Height: height, Time: at,
 		VideoSettings: videoSettings, AudioSettings: audioSettings,
 	}

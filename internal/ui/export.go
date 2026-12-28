@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,9 +35,9 @@ var (
 
 // trimExportJob is the fully realized export plan: every stage's
 // command, publication closure, and the staging directory. It is built
-// once on the UI thread — including the ffmpeg/ffprobe config snapshot
-// — so the run goroutine and every stage closure read only the job and
-// never the mutable controller state.
+// once from an exportSource snapshot — including the ffmpeg/ffprobe
+// paths — so the run goroutine and every stage closure read only the job
+// and never the mutable controller state.
 type trimExportJob struct {
 	stages      []transcode.Stage
 	outputs     []string        // user-visible targets, in publication order
@@ -55,6 +56,17 @@ func (j *trimExportJob) cleanup() {
 		return
 	}
 	_ = os.RemoveAll(j.tempDir)
+}
+
+// durationKnown reports whether every stage has a duration to measure
+// progress against.
+func (j *trimExportJob) durationKnown() bool {
+	for _, stage := range j.stages {
+		if stage.Duration <= 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // exportWarnings collects non-fatal problems (publication cleanup
@@ -135,6 +147,32 @@ type plannedStage struct {
 	stagedPath string
 }
 
+// exportSource is what planning reads about one input. It is a value
+// taken up front, so an export can be planned from any goroutine and
+// stays about the same file whatever the UI selects afterwards.
+type exportSource struct {
+	inputPath   string
+	media       model.MediaInfo
+	ffmpegPath  string
+	ffprobePath string
+	trim        model.TrimSelection // effective selection; zero when not trimming
+	mode        model.TrimExportMode
+}
+
+// exportSource snapshots the current input, trim state, and executables.
+func (c *Controller) exportSource() exportSource {
+	trim := c.trimRequest()
+	trim.Segments = slices.Clone(trim.Segments)
+	return exportSource{
+		inputPath:   c.inputPath,
+		media:       c.media,
+		ffmpegPath:  c.config.FFmpeg.FFmpegPath,
+		ffprobePath: c.config.FFmpeg.FFprobePath,
+		trim:        trim,
+		mode:        c.trimExportMode,
+	}
+}
+
 // exportPlan is the abstract export shape: the realized stages, the
 // user-visible outputs, and the join bookkeeping (intermediates, list
 // file, staged final). planExport computes it once and both the
@@ -161,12 +199,17 @@ type exportRequest struct {
 	approved    map[string]bool
 }
 
+// planExport plans the request for the current input.
+func (c *Controller) planExport(req exportRequest) (exportPlan, error) {
+	return planExport(c.exportSource(), req)
+}
+
 // planExport builds the export plan for the request. Previews pass
 // previewStagingName (a fixed representative name — no directory is
 // created) and a nil approval map; the executed job passes a real
 // os.MkdirTemp directory next to the output.
-func (c *Controller) planExport(req exportRequest) (exportPlan, error) {
-	trim := c.trimRequest()
+func planExport(src exportSource, req exportRequest) (exportPlan, error) {
+	trim := src.trim
 	staged := func(name string) string { return filepath.Join(req.stagingDir, name) }
 
 	// A plain conversion is staged exactly like a single trim segment:
@@ -176,9 +219,9 @@ func (c *Controller) planExport(req exportRequest) (exportPlan, error) {
 	if !trim.Active() {
 		stagedPath := staged("final" + containerExt(req.profile.Container))
 		plan, err := ffmpeg.BuildCommand(ffmpeg.BuildRequest{
-			FFmpegPath: c.config.FFmpeg.FFmpegPath,
-			InputPath:  c.inputPath, OutputPath: stagedPath,
-			Profile: req.profile, Media: c.media,
+			FFmpegPath: src.ffmpegPath,
+			InputPath:  src.inputPath, OutputPath: stagedPath,
+			Profile: req.profile, Media: src.media,
 		})
 		if err != nil {
 			return exportPlan{}, err
@@ -187,7 +230,7 @@ func (c *Controller) planExport(req exportRequest) (exportPlan, error) {
 			mode: model.TrimExportSeparate,
 			stages: []plannedStage{{
 				stage: transcode.Stage{
-					Plan: plan, Duration: c.media.Duration,
+					Plan: plan, Duration: src.media.Duration,
 					Label: "conversion", OutputPath: req.baseOutput,
 				},
 				stagedPath: stagedPath,
@@ -203,16 +246,16 @@ func (c *Controller) planExport(req exportRequest) (exportPlan, error) {
 	if len(segments) == 1 {
 		stagedPath := staged("final" + containerExt(req.profile.Container))
 		plan, err := ffmpeg.BuildCommand(ffmpeg.BuildRequest{
-			FFmpegPath: c.config.FFmpeg.FFmpegPath,
-			InputPath:  c.inputPath, OutputPath: stagedPath,
-			Profile: req.profile, Media: c.media,
+			FFmpegPath: src.ffmpegPath,
+			InputPath:  src.inputPath, OutputPath: stagedPath,
+			Profile: req.profile, Media: src.media,
 			Trim: model.TrimSelection{Segments: segments[:1]},
 		})
 		if err != nil {
 			return exportPlan{}, err
 		}
 		return exportPlan{
-			mode: c.trimExportMode,
+			mode: src.mode,
 			stages: []plannedStage{{
 				stage: transcode.Stage{
 					Plan: plan, Duration: segments[0].Length(),
@@ -224,29 +267,29 @@ func (c *Controller) planExport(req exportRequest) (exportPlan, error) {
 		}, nil
 	}
 
-	if c.trimExportMode == model.TrimExportJoin {
-		return c.planJoinExport(req, staged, segments)
+	if src.mode == model.TrimExportJoin {
+		return planJoinExport(src, req, staged, segments)
 	}
-	return c.planSeparateExport(req, staged, segments)
+	return planSeparateExport(src, req, staged, segments)
 }
 
 // planSeparateExport plans one staged encode per segment, each
 // publishing its own _partNN output immediately after it succeeds.
-func (c *Controller) planSeparateExport(req exportRequest, staged func(string) string, segments []model.TimeRange) (exportPlan, error) {
+func planSeparateExport(src exportSource, req exportRequest, staged func(string) string, segments []model.TimeRange) (exportPlan, error) {
 	ext := containerExt(req.profile.Container)
 	width := max(2, len(strconv.Itoa(len(segments))))
 	planned := make([]plannedStage, 0, len(segments))
 	outputs := make([]string, 0, len(segments))
 	for i, seg := range segments {
 		final := templates.SegmentPath(req.baseOutput, i+1, len(segments))
-		if err := templates.ValidateOutput(c.inputPath, final); err != nil {
+		if err := templates.ValidateOutput(src.inputPath, final); err != nil {
 			return exportPlan{}, fmt.Errorf("segment %d output: %w", i+1, err)
 		}
 		stagedPath := staged(fmt.Sprintf("part%0*d%s", width, i+1, ext))
 		plan, err := ffmpeg.BuildCommand(ffmpeg.BuildRequest{
-			FFmpegPath: c.config.FFmpeg.FFmpegPath,
-			InputPath:  c.inputPath, OutputPath: stagedPath,
-			Profile: req.profile, Media: c.media,
+			FFmpegPath: src.ffmpegPath,
+			InputPath:  src.inputPath, OutputPath: stagedPath,
+			Profile: req.profile, Media: src.media,
 			// Staged names are unique within the fresh staging dir;
 			// -n keeps a stray collision a loud failure instead of a
 			// silent overwrite.
@@ -271,7 +314,7 @@ func (c *Controller) planSeparateExport(req exportRequest, staged func(string) s
 // stream layout, and a concat-demuxer pass to a staged final carrying
 // the real container extension. The pass copies the copied streams;
 // FLAC audio is re-encoded continuously (JoinAudioArgs).
-func (c *Controller) planJoinExport(req exportRequest, staged func(string) string, segments []model.TimeRange) (exportPlan, error) {
+func planJoinExport(src exportSource, req exportRequest, staged func(string) string, segments []model.TimeRange) (exportPlan, error) {
 	if strings.TrimSpace(req.ffprobePath) == "" {
 		return exportPlan{}, errors.New("joining requires ffprobe to verify segment compatibility; configure an ffprobe executable in Settings")
 	}
@@ -284,9 +327,9 @@ func (c *Controller) planJoinExport(req exportRequest, staged func(string) strin
 		names[i] = fmt.Sprintf("segment%03d.mkv", i+1)
 		intermediates[i] = staged(names[i])
 		plan, err := ffmpeg.BuildCommand(ffmpeg.BuildRequest{
-			FFmpegPath: c.config.FFmpeg.FFmpegPath,
-			InputPath:  c.inputPath, OutputPath: intermediates[i],
-			Profile: intermediate, Media: c.media,
+			FFmpegPath: src.ffmpegPath,
+			InputPath:  src.inputPath, OutputPath: intermediates[i],
+			Profile: intermediate, Media: src.media,
 			Trim: model.TrimSelection{Segments: []model.TimeRange{seg}},
 		})
 		if err != nil {
@@ -306,12 +349,12 @@ func (c *Controller) planJoinExport(req exportRequest, staged func(string) strin
 	// make a copied join non-conforming); every other audio codec stays
 	// copied. Decision from the realized profile plus the media
 	// snapshot, not the live config.
-	joinAudio, err := ffmpeg.JoinAudioArgs(req.profile, c.media)
+	joinAudio, err := ffmpeg.JoinAudioArgs(req.profile, src.media)
 	if err != nil {
 		return exportPlan{}, fmt.Errorf("join command: %w", err)
 	}
 	concat, err := ffmpeg.BuildConcatCommand(ffmpeg.ConcatRequest{
-		FFmpegPath: c.config.FFmpeg.FFmpegPath,
+		FFmpegPath: src.ffmpegPath,
 		ListPath:   listPath,
 		OutputPath: stagedFinal,
 		Container:  req.profile.Container,
@@ -357,15 +400,20 @@ func (c *Controller) planJoinExport(req exportRequest, staged func(string) strin
 	}, nil
 }
 
+// buildTrimExportJob realizes the export of the current input.
+func (c *Controller) buildTrimExportJob(cp model.Profile, baseOutput string, approved map[string]bool) (*trimExportJob, error) {
+	return buildTrimExportJob(c.exportSource(), cp, baseOutput, approved)
+}
+
 // buildTrimExportJob realizes the export plan with a real staging
 // directory next to the output, per-path publication closures, and the
-// concat list. Every mutable read happens here on the UI thread: stage
-// closures use only the job and their captured paths.
-func (c *Controller) buildTrimExportJob(cp model.Profile, baseOutput string, approved map[string]bool) (*trimExportJob, error) {
+// concat list. It reads only its arguments, and stage closures use only
+// the job and their captured paths.
+func buildTrimExportJob(src exportSource, cp model.Profile, baseOutput string, approved map[string]bool) (*trimExportJob, error) {
 	job := &trimExportJob{
 		approved:    approved,
-		ffmpegPath:  c.config.FFmpeg.FFmpegPath,
-		ffprobePath: c.config.FFmpeg.FFprobePath,
+		ffmpegPath:  src.ffmpegPath,
+		ffprobePath: src.ffprobePath,
 	}
 	dir, err := os.MkdirTemp(filepath.Dir(baseOutput), stagingPattern)
 	if err != nil {
@@ -383,7 +431,7 @@ func (c *Controller) buildTrimExportJob(cp model.Profile, baseOutput string, app
 		return nil, fmt.Errorf("resolve staging directory: %w", err)
 	}
 	job.tempDir = dir
-	planned, err := c.planExport(exportRequest{
+	planned, err := planExport(src, exportRequest{
 		profile:     cp,
 		baseOutput:  baseOutput,
 		stagingDir:  job.tempDir,

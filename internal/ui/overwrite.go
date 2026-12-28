@@ -23,13 +23,20 @@ const maxAutoRenameAttempts = 9999
 // would write, so a multi-part export (…_1_part01.mkv, …) is renamed
 // consistently as one unit. ok is false when no free name is found.
 func freeOutputBase(base, input string, targetsFor func(base string) []string) (string, bool) {
+	return freeOutputBaseExcept(base, input, targetsFor, nil)
+}
+
+// freeOutputBaseExcept is freeOutputBase with further paths treated as
+// taken: a candidate is rejected when taken reports any of its targets.
+// A nil taken means none.
+func freeOutputBaseExcept(base, input string, targetsFor func(base string) []string, taken func(path string) bool) (string, bool) {
 	ext := filepath.Ext(base)
 	stem := strings.TrimSuffix(base, ext)
 	for n := 1; n <= maxAutoRenameAttempts; n++ {
 		candidate := fmt.Sprintf("%s_%d%s", stem, n, ext)
 		free := true
 		for _, target := range targetsFor(candidate) {
-			if _, err := os.Lstat(target); err == nil || ffmpeg.SameFilePath(target, input) {
+			if _, err := os.Lstat(target); err == nil || ffmpeg.SameFilePath(target, input) || (taken != nil && taken(target)) {
 				free = false
 				break
 			}
