@@ -2,8 +2,11 @@ package ui
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
+
+	fynetest "fyne.io/fyne/v2/test"
 
 	"git.skobk.in/skobkin/yave/internal/model"
 )
@@ -137,5 +140,20 @@ func TestRunActionsFollowRunState(t *testing.T) {
 	c.setInput("/tmp/new-input.mkv")
 	if c.openFolder.Visible() || c.status.Text != "Idle" {
 		t.Fatal("a new input must reset the finished run's status and actions")
+	}
+}
+
+// The input stays selectable during a run: the title and tray tooltip keep
+// naming the file being converted.
+func TestRunTitleNamesTheRunningFile(t *testing.T) {
+	c, _, _ := exportTestController(t)
+	c.window = fynetest.NewWindow(nil)
+	t.Cleanup(c.window.Close)
+	c.runInput = "/in/running.mkv"
+	c.inputPath = "/in/selected.mkv"
+
+	c.setRunProgressTitle(42)
+	if title := c.window.Title(); !strings.HasPrefix(title, "42% - running.mkv - ") {
+		t.Fatalf("title = %q", title)
 	}
 }

@@ -90,6 +90,15 @@ func progressTitle(percent int, inputName, base string) string {
 	return fmt.Sprintf("%d%% - %s - %s", percent, inputName, base)
 }
 
+// runName is how the title and tray tooltip call the run in progress: the
+// file being converted, not the one selected meanwhile.
+func (c *Controller) runName() string {
+	if c.runInput == "" {
+		return ""
+	}
+	return filepath.Base(c.runInput)
+}
+
 // updateWindowTitle composes the window title from the build title, the
 // unsaved-profile marker and, during a run, the progress.
 func (c *Controller) updateWindowTitle() {
@@ -101,7 +110,7 @@ func (c *Controller) updateWindowTitle() {
 		title += " *"
 	}
 	if c.runShowing {
-		title = progressTitle(c.runPercent, filepath.Base(c.inputPath), title)
+		title = progressTitle(c.runPercent, c.runName(), title)
 	}
 	c.window.SetTitle(title)
 }
@@ -119,7 +128,7 @@ func (c *Controller) setRunProgressTitle(percent int) {
 		systray.SetTooltip(baseTitle)
 		return
 	}
-	systray.SetTooltip(progressTitle(percent, filepath.Base(c.inputPath), baseTitle))
+	systray.SetTooltip(progressTitle(percent, c.runName(), baseTitle))
 }
 
 // formatRunSummary describes a successful run: elapsed time and either the
