@@ -15,6 +15,7 @@
 - `internal/updates`: Forgejo release checks via go4updates; periodic and manual update verification.
 - `internal/relaunch`: resolves the running executable at startup and starts it again after a self-update.
 - `internal/filelock`: non-blocking file lock between running copies; guards self-update installs and cleanup.
+- `.woodpecker/announce.yaml` posts every tagged release to the Fediverse once the `ci` workflow succeeds, using the `skobkin/woodpecker-mastodon-post` plugin; `max_chars` in it sets the post length limit. Its secrets `INSTANCE_BASE_URL` (`https://host[:port]`, or `off` to disable posting) and `INSTANCE_TOKEN` (scope `write:statuses`) must stay available to the `tag` event: a missing one stops the whole tag pipeline, release included.
 - `PRD.md`: MVP product requirements and the source of truth for intended behavior.
 
 Keep package boundaries explicit. UI code may coordinate these packages, but command generation, validation, persistence, and parsing logic should remain independently testable outside Fyne.

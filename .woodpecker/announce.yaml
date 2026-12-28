@@ -1,0 +1,41 @@
+# Release announcement (issue #87): after ci.yaml's release step has published a release,
+# post it to a Fediverse account with skobkin/woodpecker-mastodon-post, which reads the
+# release notes from the forge, cuts them to max_chars and posts Markdown where the
+# instance supports it. Settings: https://git.skobk.in/skobkin/woodpecker-mastodon-post
+#
+# The release is already published when this runs, and nothing waits for it. A failed
+# announcement is ignored (failure: ignore), so the pipeline stays green, but a step that
+# cannot start (the image pull fails, say) still turns it red. Nothing is retried either
+# way. Post by hand then, and never restart the pipeline: that re-runs the release.
+#
+# Secrets (Woodpecker, tag event): INSTANCE_BASE_URL (https://host[:port], or "off" to
+# disable the announcement) and INSTANCE_TOKEN (scope write:statuses). Both must exist
+# before a tag is pushed: Woodpecker creates no workflow of a pipeline whose from_secret
+# it cannot resolve, release included. Both may be restricted to the image
+# skobkin/woodpecker-mastodon-post; the step must then keep to settings alone (no
+# commands, entrypoint or environment).
+when:
+  - event: tag
+
+# Runs only after ci.yaml succeeded, which on a tag means the release step published the
+# release. A step added to ci.yaml after release would delay the announcement too.
+depends_on:
+  - ci
+
+# The repository is not needed: the notes come from the forge API.
+skip_clone: true
+
+steps:
+  announce:
+    image: skobkin/woodpecker-mastodon-post:0.2.0
+    failure: ignore
+    settings:
+      server_url:
+        from_secret: INSTANCE_BASE_URL
+      token:
+        from_secret: INSTANCE_TOKEN
+      # The instance's own limit applies too, if it is lower.
+      max_chars: 2500
+      # The changelog entries start with commit hashes, which say nothing in a post.
+      strip_commits: true
+      hashtags: "#yave #release #update #FFmpeg #video #GUI #Go"
