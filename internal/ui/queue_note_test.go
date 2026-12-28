@@ -180,7 +180,7 @@ func TestQueueRunThatDidNothingIsIdle(t *testing.T) {
 	h := newRunHarness(t)
 	h.queue("a.mkv", "b.mkv")
 	g := newGate()
-	h.probe = gatedProbe(g, "a.mkv")
+	h.probe = gatedProbe(g)
 	h.start()
 	<-g.reached
 	h.c.removeQueueItem(h.item("a.mkv").ID)
@@ -219,7 +219,7 @@ func TestQueueLogsSkippedFilesWhoseRowsAreGone(t *testing.T) {
 			h.queue("a.mkv", "gone.mkv")
 			g := newGate()
 			if phase == "check" {
-				h.probe = gatedProbe(g, "a.mkv")
+				h.probe = gatedProbe(g)
 			} else {
 				h.encode = gatedEncode(g, "a.mkv")
 			}

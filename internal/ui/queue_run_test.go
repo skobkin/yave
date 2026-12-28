@@ -250,10 +250,10 @@ func gatedEncode(g gate, only string) func(*transcode.RunControl, string, transc
 	}
 }
 
-func gatedProbe(g gate, only string) func(context.Context, string) (model.MediaInfo, error) {
+func gatedProbe(g gate) func(context.Context, string) (model.MediaInfo, error) {
 	held := false
 	return func(_ context.Context, input string) (model.MediaInfo, error) {
-		if !held && filepath.Base(input) == only {
+		if !held {
 			held = true
 			g.wait()
 		}
@@ -725,7 +725,7 @@ func TestQueueRowsChangedDuringEachPhase(t *testing.T) {
 			}
 			switch phase {
 			case "check":
-				h.probe = gatedProbe(g, "a.mkv")
+				h.probe = gatedProbe(g)
 			case "convert":
 				h.encode = gatedEncode(g, "a.mkv")
 			}
@@ -768,7 +768,7 @@ func TestQueueCountsSkippedFilesWhoseRowsAreGone(t *testing.T) {
 	h := newRunHarness(t)
 	h.queue("a.mkv", "b.mkv")
 	g := newGate()
-	h.probe = gatedProbe(g, "a.mkv")
+	h.probe = gatedProbe(g)
 	h.start()
 	<-g.reached
 	id := h.item("b.mkv").ID
