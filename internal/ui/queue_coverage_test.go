@@ -454,3 +454,163 @@ func TestQueueLogsWarningsAndRenames(t *testing.T) {
 		}
 	}
 }
+
+// The probe of the last file has no later step that would notice the cancel.
+func TestQueueCancelDuringTheLastProbeLeavesNoNotes(t *testing.T) {
+	h := newRunHarness(t)
+	h.queue("a.mkv", "b.mkv")
+	reached := make(chan string)
+	h.probe = func(ctx context.Context, input string) (model.MediaInfo, error) {
+		if filepath.Base(input) != "b.mkv" {
+			return videoMedia(), nil
+		}
+		reached <- ""
+		<-ctx.Done()
+		return model.MediaInfo{}, ctx.Err()
+	}
+	h.start()
+	h.pumpFor(reached)
+	h.c.cancelConversion()
+	h.finish()
+	for _, item := range h.c.queue.Items() {
+		if item.Note != "" {
+			t.Errorf("note = %q", item.Note)
+		}
+	}
+}
+
+func TestQueueLateErrorAfterCancelIsACancel(t *testing.T) {
+	h := newRunHarness(t)
+	h.queue("a.mkv", "b.mkv")
+	reached := make(chan string)
+	h.encode = func(control *transcode.RunControl, _ string, _ transcode.Stage, _ transcode.Callbacks) error {
+		reached <- ""
+		<-control.CancelContext().Done()
+		return errors.New("broken pipe")
+	}
+	h.start()
+	h.pumpFor(reached)
+	h.c.cancelConversion()
+	h.finish()
+	h.wantStatuses("pending pending")
+	if !strings.Contains(h.c.log.Text, "Canceled") || strings.Contains(h.c.log.Text, "Failed:") {
+		t.Errorf("log = %q", h.c.log.Text)
+	}
+}
+
+func TestSameEntry(t *testing.T) {
+	one, two := t.TempDir(), t.TempDir()
+	at := func(dir, name string) string { return filepath.Join(dir, name) }
+	if sameEntry(at(one, "out.mkv"), at(two, "out.mkv")) {
+		t.Error("one name in two folders is two entries")
+	}
+	writeFile(t, at(one, "case.mkv"), "x")
+	if _, err := os.Lstat(at(one, "CASE.mkv")); err == nil {
+		t.Skip("the file system ignores case")
+	}
+	if sameEntry(at(one, "new.mkv"), at(one, "NEW.mkv")) {
+		t.Error("missing names that differ in case are two entries")
+	}
+	writeFile(t, at(one, "CASE.mkv"), "y")
+	if sameEntry(at(one, "case.mkv"), at(one, "CASE.mkv")) {
+		t.Error("two files whose names differ in case are two entries")
+	}
+}
+
+func TestQueueProgressBarNeverMovesBack(t *testing.T) {
+	h := newRunHarness(t)
+	h.queue("a.mkv", "b.mkv")
+	reached := make(chan string)
+	release := make(chan struct{})
+	h.encode = func(_ *transcode.RunControl, input string, _ transcode.Stage, cb transcode.Callbacks) error {
+		if filepath.Base(input) != "a.mkv" {
+			return nil
+		}
+		for _, percentage := range []float64{0.8, 0.2} {
+			cb.OnProgress(model.Progress{Percentage: percentage})
+			reached <- ""
+			<-release
+		}
+		return nil
+	}
+	h.start()
+	for range 2 {
+		h.pumpFor(reached)
+		if got := h.c.runView.bar.Value; got != 0.4 {
+			t.Errorf("bar = %v", got)
+		}
+		release <- struct{}{}
+	}
+	h.finish()
+}
+
+// Notes wait for the whole check, and a row skipped meanwhile takes none.
+func TestQueueNotesWaitForTheWholeCheck(t *testing.T) {
+	h := newRunHarness(t)
+	h.queue("bad.mkv", "skipped.mkv", "c.mkv")
+	g := newGate()
+	held := false
+	h.probe = func(_ context.Context, input string) (model.MediaInfo, error) {
+		switch filepath.Base(input) {
+		case "c.mkv":
+			if !held {
+				held = true
+				g.wait()
+			}
+			return videoMedia(), nil
+		default:
+			return model.MediaInfo{}, errors.New("broken")
+		}
+	}
+	h.start()
+	<-g.reached
+	if note := h.item("bad.mkv").Note; note != "" {
+		t.Errorf("note during the check = %q", note)
+	}
+	h.c.skipQueueItem(h.item("skipped.mkv").ID)
+	g.release <- struct{}{}
+	h.finish()
+	if note := h.item("skipped.mkv").Note; note != "" {
+		t.Errorf("skipped row's note = %q", note)
+	}
+}
+
+func TestQueueDoesNotCountFilesAddedAfterTheRunEnded(t *testing.T) {
+	h := newRunHarness(t)
+	h.queue("a.mkv", "b.mkv")
+	h.pump(func() bool { return !h.c.inspecting }, "inspection")
+	h.start()
+	<-h.c.runDone // the end is posted, not yet shown
+	h.c.openInputs(files(t, h.dir, "late.mkv"), false)
+	h.finish()
+	if !strings.HasSuffix(h.c.status.Text, ": 2 converted") {
+		t.Errorf("status = %q", h.c.status.Text)
+	}
+}
+
+func TestQueueLogsASkippedRunningFileOnce(t *testing.T) {
+	h := newRunHarness(t)
+	h.queue("a.mkv", "b.mkv")
+	started := make(chan string)
+	h.encode = blockUntilCanceled(started, "a.mkv")
+	g := newGate()
+	block := h.encode
+	h.encode = func(control *transcode.RunControl, input string, stage transcode.Stage, cb transcode.Callbacks) error {
+		if filepath.Base(input) == "b.mkv" {
+			g.wait()
+			return nil
+		}
+		return block(control, input, stage, cb)
+	}
+	h.start()
+	h.pumpFor(started)
+	id := h.item("a.mkv").ID
+	h.c.skipQueueItem(id)
+	<-g.reached
+	h.c.removeQueueItem(id)
+	g.release <- struct{}{}
+	h.finish()
+	if strings.Contains(h.c.log.Text, "Skipped by the user") {
+		t.Errorf("log = %q", h.c.log.Text)
+	}
+}

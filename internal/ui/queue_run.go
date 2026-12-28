@@ -340,17 +340,21 @@ func (r *queueRun) check(ctx context.Context) (files []wantedOutput, problems []
 	}
 	for _, item := range r.pending {
 		result, ok := r.checked[item.ID]
-		if !ok || !r.stillPending(item.ID) {
+		if !ok {
 			continue
 		}
 		if result.problem != "" {
+			// A row skipped or gone meanwhile takes no note and counts for
+			// nothing.
 			reason := shortReason(result.problem, item.Input)
 			if r.c.queue.SetPendingNote(item.ID, "Will fail: "+reason) {
 				problems = append(problems, queueProblem{item.Input, reason, result.tab})
 			}
 			continue
 		}
-		files = append(files, wantedOutput{item, result.base})
+		if r.stillPending(item.ID) {
+			files = append(files, wantedOutput{item, result.base})
+		}
 	}
 	r.update(true, func(*queueLive) {})
 	return files, problems, nil
