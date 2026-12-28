@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
@@ -67,9 +68,9 @@ func (c *Controller) updateQueuePanel(items []queue.Item) {
 		return
 	}
 	setShown(c.queuePanel, len(items) > 0)
-	resized := len(c.queueRowViews) != len(items)
+	resized := !slices.EqualFunc(c.queueRowViews, items, func(row *queueRow, item queue.Item) bool { return row.id == item.ID })
 	if resized {
-		c.resizeQueueRows(len(items))
+		c.resizeQueueRows(items)
 	}
 	if len(items) == 0 {
 		c.queueScroll.ScrollToTop()
@@ -95,21 +96,32 @@ func (c *Controller) updateQueuePanel(items []queue.Item) {
 	}
 }
 
-// resizeQueueRows adds or drops row widgets at the end until there are n,
-// laying the list out once: adding them one by one takes quadratic time.
-func (c *Controller) resizeQueueRows(n int) {
+// resizeQueueRows drops the rows of removed items and adds rows at the end
+// for new ones, so that each item keeps its widgets and the rows below a
+// removed one are not rewritten.
+//
+// The list is laid out directly and only marked for painting: refreshing the
+// container would redraw every widget in it, which takes about a second with
+// a thousand rows. Adding rows one by one takes quadratic time.
+func (c *Controller) resizeQueueRows(items []queue.Item) {
 	c.tips.cancel() // its anchor may be on the way out
-	for len(c.queueRowViews) < n {
-		c.queueRowViews = append(c.queueRowViews, c.newQueueRow())
+	queued := make(map[queue.ID]bool, len(items))
+	for _, item := range items {
+		queued[item.ID] = true
 	}
-	clear(c.queueRowViews[n:])
-	c.queueRowViews = c.queueRowViews[:n]
-	objects := make([]fyne.CanvasObject, n)
+	c.queueRowViews = slices.DeleteFunc(c.queueRowViews, func(row *queueRow) bool { return !queued[row.id] })
+	for i := len(c.queueRowViews); i < len(items); i++ {
+		row := c.newQueueRow()
+		row.id = items[i].ID
+		c.queueRowViews = append(c.queueRowViews, row)
+	}
+	objects := make([]fyne.CanvasObject, len(c.queueRowViews))
 	for i, row := range c.queueRowViews {
 		objects[i] = row.view
 	}
 	c.queueRows.Objects = objects
-	c.queueRows.Refresh()
+	c.queueRows.Layout.Layout(objects, c.queueRows.Size())
+	canvas.Refresh(c.queueRows)
 }
 
 func (c *Controller) newQueueRow() *queueRow {

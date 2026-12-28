@@ -639,10 +639,13 @@ func TestRowWidgetsAreKeptWhenTheCountChanges(t *testing.T) {
 	fynetest.Tap(c.queueRowViews[0].remove)
 
 	if len(c.queueRowViews) != 2 || len(c.queueRows.Objects) != 2 ||
-		c.queueRowViews[0] != views[0] || c.queueRowViews[1] != views[1] {
-		t.Fatal("the remaining row widgets must be reused")
+		c.queueRowViews[0] != views[1] || c.queueRowViews[1] != views[2] {
+		t.Fatal("the removed item's own row must go, the others stay with theirs")
 	}
-	// A reused row is rebound to its new item.
+	// The list is laid out again without waiting for a refresh.
+	if y := c.queueRows.Objects[0].Position().Y; y != 0 {
+		t.Fatalf("first row at %v", y)
+	}
 	row := c.queueRowViews[0]
 	if row.name.Text != "b.mkv" || row.id != c.queue.Items()[0].ID || !strings.Contains(row.pick.tip(), "b.mkv") {
 		t.Fatalf("row = %q %d %q", row.name.Text, row.id, row.pick.tip())
@@ -656,7 +659,7 @@ func TestRowWidgetsAreKeptWhenTheCountChanges(t *testing.T) {
 	}
 
 	drop(c, files(t, dir, "d.mkv")...)
-	if len(c.queueRows.Objects) != 3 || c.queueRowViews[0] != views[0] || c.queueRowViews[2].name.Text != "d.mkv" {
+	if len(c.queueRows.Objects) != 3 || c.queueRowViews[0] != views[1] || c.queueRowViews[2].name.Text != "d.mkv" {
 		t.Fatal("a row must be added after the existing ones")
 	}
 }
