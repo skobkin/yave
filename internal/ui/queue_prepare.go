@@ -264,14 +264,19 @@ func sameEntry(a, b string) bool {
 	if a == b {
 		return true
 	}
+	// The names come first: every pair of queued files is compared, and
+	// asking the disk about each takes seconds with a thousand of them.
+	nameA, nameB := filepath.Base(a), filepath.Base(b)
+	if !strings.EqualFold(nameA, nameB) {
+		return false
+	}
 	dirA, errA := os.Stat(filepath.Dir(a))
 	dirB, errB := os.Stat(filepath.Dir(b))
 	if errA != nil || errB != nil || !os.SameFile(dirA, dirB) {
 		return false
 	}
-	nameA, nameB := filepath.Base(a), filepath.Base(b)
 	// Names that differ in case alone are one entry where case is ignored.
-	return nameA == nameB || strings.EqualFold(nameA, nameB) && refTo(a).same(refTo(b))
+	return nameA == nameB || refTo(a).same(refTo(b))
 }
 
 // forecastOverwrites says what the overwrite question has to be about: the
