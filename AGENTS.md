@@ -13,6 +13,8 @@
 - `internal/analysis`: background media analyses for the Trim tab (scene-cut detection) run through the configured FFmpeg, with cancellation and no GUI dependency.
 - `internal/transcode`: FFmpeg process execution, progress parsing, logging, and cancellation.
 - `internal/updates`: Forgejo release checks via go4updates; periodic and manual update verification.
+- `internal/relaunch`: resolves the running executable at startup and starts it again after a self-update.
+- `internal/filelock`: non-blocking file lock between running copies; guards self-update installs and cleanup.
 - `PRD.md`: MVP product requirements and the source of truth for intended behavior.
 
 Keep package boundaries explicit. UI code may coordinate these packages, but command generation, validation, persistence, and parsing logic should remain independently testable outside Fyne.
@@ -24,6 +26,7 @@ Keep package boundaries explicit. UI code may coordinate these packages, but com
 - `go build ./cmd/yave`: build the application.
 - `go test ./...`: run all unit tests.
 - `go vet ./...`: run Go's static checks.
+- `-tags no_selfupdate` (on `build`, `test`, `vet`): the package-manager variant without self-update. In `internal/ui`, only `selfupdate_enabled.go` and its tests may import go4updates' `selfupdate` or `selfupdater`, under `//go:build !no_selfupdate`.
 
 Fyne builds on Linux require the OpenGL and X11 development libraries documented in `README.md`. Runtime media inspection and conversion require `ffmpeg` and `ffprobe` in `PATH`, unless executable overrides are configured in the app.
 
@@ -69,6 +72,9 @@ gofmt -w <changed-go-files>
 go test ./...
 go vet ./...
 go build ./cmd/yave
+go test -tags no_selfupdate ./...
+go vet -tags no_selfupdate ./...
+go build -tags no_selfupdate ./cmd/yave
 ```
 
 Also run `git diff --check`. Report any check that could not be run, including missing desktop libraries, FFmpeg capabilities, media fixtures, or VAAPI hardware. For UI changes, summarize the manual workflow exercised.

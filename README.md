@@ -87,14 +87,42 @@ conversion cannot start until validation errors are resolved.
 
 Release builds check git.skobk.in for new YAVE releases at startup and every
 12 hours, and the "Check for updates…" tray action runs a manual check any
-time. When a newer release is found, YAVE shows a dialog with the changelog
-and a link to the release page; nothing is installed automatically.
+time. When a newer release is found, YAVE shows a dialog with the changelog.
+Nothing is installed until you press **Update**.
+
+- **Update** downloads the release, verifies its SHA-256 checksum and replaces
+  the `yave` executable. It needs write access to the directory that holds it,
+  so a copy installed system-wide shows the button disabled with the reason.
+- **Restart** starts the new version. The loaded file and trim selection are
+  not restored. YAVE asks about unsaved profile changes first, and will not
+  restart during a conversion. If you close the dialog, restart YAVE yourself.
+- The previous version is kept beside the executable as `yave.go4updates.old`
+  until the new one has started.
+- With several YAVE windows open, only one installs at a time. Until YAVE is
+  started again, the other windows say that an update is already installed.
+  After that, a window still running the old version may offer the same update
+  again, which is harmless to install.
+- Versions 0.10.1 and older cannot update themselves: replace them by hand
+  once.
 
 Automatic checks are controlled by the `updates.check_automatically` setting
 in `config.yaml` (enabled by default) and a matching toggle in the settings
 dialog. Builds without a stamped version — including `go build -o yave
-./cmd/yave` — are development builds and never check automatically; the tray
-action stays available.
+./cmd/yave` — are development builds: they never check automatically and are
+never offered an update. The tray action stays available.
+
+### For package maintainers
+
+Build with `-tags no_selfupdate` to leave updates to your package manager. The
+dialog still announces new releases, but the **Update** button is disabled and
+the binary contains no self-update code. Stamp the version too, or the build
+counts as a development build:
+
+```bash
+go build -tags no_selfupdate \
+  -ldflags "-X git.skobk.in/skobkin/yave/internal/app.Version=<version>" \
+  ./cmd/yave
+```
 
 ## Trim timeline zoom
 
