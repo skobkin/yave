@@ -302,6 +302,11 @@ func TestShortReason(t *testing.T) {
 		"no directory /v/movie/out":                   "no directory /v/movie/out",
 		"cannot read /x/v/movie: denied":              "cannot read /x/v/movie: denied",
 		"exists: /v/movie 2.mkv":                      "exists: /v/movie 2.mkv",
+		"first\n/v/movie: broken":                     "first broken",
+		"cannot open:\n/v/movie":                      "cannot open: the input",
+		"cannot open /v/movie.":                       "cannot open the input.",
+		"(/v/movie)":                                  "(the input)",
+		"one\r\ntwo":                                  "one two",
 	} {
 		if got := shortReason(reason, "/v/movie"); got != want {
 			t.Errorf("shortReason(%q) = %q, want %q", reason, got, want)
@@ -436,5 +441,64 @@ func TestQueueRunsFilesWithNamesThatAreNotUTF8(t *testing.T) {
 	h.wantFile("caf_test.mkv", "new "+good)
 	if note := h.item(bad).Note; note != "Invalid data found" {
 		t.Errorf("note = %q", note)
+	}
+}
+
+func TestQueueKeepsOtherPublishErrors(t *testing.T) {
+	link := linkFile
+	t.Cleanup(func() { linkFile = link })
+	linkFile = func(string, string) error { return os.ErrPermission }
+	h := newRunHarness(t)
+	h.queue("a.mkv", "b.mkv")
+	h.start()
+	h.finish()
+	if note := h.item("a.mkv").Note; !strings.Contains(note, "permission denied") || strings.Contains(note, "kept") {
+		t.Errorf("note = %q", note)
+	}
+}
+
+// Only a single export lists its outputs under the buttons.
+func TestQueueRefusedRunDoesNotListAQueuesOutputs(t *testing.T) {
+	h := newRunHarness(t)
+	h.queue("a.mkv", "b.mkv")
+	h.start()
+	h.finish()
+	h.c.openInputs(files(t, h.dir, "c.mkv"), false)
+	writeFile(t, h.path("c_test.mkv"), "old")
+	h.start()
+	h.answer("Cancel")
+	h.finish()
+	if h.c.runResult.Visible() || !h.c.openFolder.Visible() || len(h.c.lastOutputs) != 2 {
+		t.Errorf("list shown %v, outputs %v", h.c.runResult.Visible(), h.c.lastOutputs)
+	}
+}
+
+func TestQueueDoesNotAskAboutAFileSkippedAfterItsCheck(t *testing.T) {
+	h := newRunHarness(t)
+	writeFile(t, h.path("b_test.mkv"), "old")
+	h.queue("a.mkv", "b.mkv", "c.mkv")
+	g := newGate()
+	h.probe = gatedProbeOf(g, "c.mkv")
+	h.start()
+	<-g.reached
+	h.c.skipQueueItem(h.item("b.mkv").ID)
+	g.release <- struct{}{}
+	h.pump(func() bool { return h.c.queueDialog != nil || h.c.runControl == nil }, "the run")
+	if h.c.queueDialog != nil {
+		t.Fatalf("asked: %q", h.dialogText())
+	}
+	h.finish()
+	h.wantStatuses("done skipped done")
+}
+
+// gatedProbeOf holds the first probe of one file.
+func gatedProbeOf(g gate, name string) func(context.Context, string) (model.MediaInfo, error) {
+	held := false
+	return func(_ context.Context, input string) (model.MediaInfo, error) {
+		if !held && filepath.Base(input) == name {
+			held = true
+			g.wait()
+		}
+		return videoMedia(), nil
 	}
 }
