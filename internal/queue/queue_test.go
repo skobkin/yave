@@ -539,6 +539,18 @@ func TestSetNote(t *testing.T) {
 	h.summary()
 }
 
+func TestSetPendingNote(t *testing.T) {
+	h := newHarness(t, "a", "b")
+	if !h.queue.SetPendingNote(h.id("a"), "Will fail: no video") {
+		t.Fatal("a pending item takes the note")
+	}
+	h.queue.Skip(h.id("b"))
+	if h.queue.SetPendingNote(h.id("b"), "late") || h.queue.SetPendingNote(999, "nobody") {
+		t.Fatal("only a pending item takes a note")
+	}
+	h.wantStates("a:pending:Will fail: no video", "b:skipped")
+}
+
 func TestNoteSetWhileRunningDoesNotSurvive(t *testing.T) {
 	tests := []struct {
 		name   string

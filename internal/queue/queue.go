@@ -236,6 +236,19 @@ func (q *Queue) SetNote(id ID, note string) bool {
 	return true
 }
 
+// SetPendingNote sets an item's note unless it has started or been skipped, in
+// one step, so that a note about its future never lands on a settled item.
+func (q *Queue) SetPendingNote(id ID, note string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	i := q.index(id)
+	if i < 0 || q.items[i].Status != StatusPending {
+		return false
+	}
+	q.items[i].Note = note
+	return true
+}
+
 // Items returns a snapshot of the queue in order.
 func (q *Queue) Items() []Item {
 	q.mu.Lock()
