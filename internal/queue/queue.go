@@ -83,11 +83,14 @@ type Options struct {
 	SkipGrace time.Duration
 }
 
-// Summary tells how one run went.
+// Summary tells how one run went. It covers only what happened once Run was
+// called: an item skipped before that is not counted.
 type Summary struct {
 	Done, Failed int
 	// Skipped includes pending items the user skipped during the run.
-	Skipped        int
+	Skipped int
+	// Canceled means the control asked to stop and items were left pending.
+	// A request that came too late to leave any is a normal finish.
 	Canceled       bool
 	StoppedOnError bool // items were left pending because of a failure
 	Refused        bool // another run was in progress; nothing was done
@@ -207,7 +210,9 @@ func (q *Queue) Skip(id ID) bool {
 	}
 }
 
-// Clear empties the queue. It is refused during a run.
+// Clear empties the queue. It is refused during a run, which the queue knows
+// about only from the call to Run on: a caller preparing one has to hold
+// Clear off itself.
 func (q *Queue) Clear() bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -218,7 +223,8 @@ func (q *Queue) Clear() bool {
 	return true
 }
 
-// SetNote replaces an item's note. The note is cleared when the item starts.
+// SetNote replaces an item's note. A note set before or while the item runs
+// does not outlast that run of it.
 func (q *Queue) SetNote(id ID, note string) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -266,6 +272,9 @@ func (q *Queue) Progress() Progress {
 // a failure does. A nil control is one that is never canceled. onChange, if
 // not nil, is called on this goroutine, without the queue locked, whenever Run
 // changed something; Add, Remove, Skip and the like do not call it.
+//
+// The queue knows about a run only from this call on. Until then Clear is
+// accepted and skips are not counted in the Summary.
 func (q *Queue) Run(control *Control, options Options, runItem RunFunc, onChange func()) Summary {
 	if control == nil {
 		control = NewControl()
@@ -312,7 +321,7 @@ func (q *Queue) startNext(control *Control, stopOnError bool) (Item, *transcode.
 	i := slices.IndexFunc(q.items, func(item *Item) bool { return item.Status == StatusPending })
 	itemControl := transcode.NewRunControl()
 	if i < 0 || stopOnError || !control.attach(itemControl) {
-		q.run.summary.Canceled = control.requested()
+		q.run.summary.Canceled = i >= 0 && control.requested()
 		q.run.summary.StoppedOnError = stopOnError && i >= 0
 		q.run = nil
 		return Item{}, nil, false
@@ -344,6 +353,8 @@ func (q *Queue) finish(control *Control, outputs []string, err error) (failed bo
 	}
 	state.summary.Outputs = append(state.summary.Outputs, outputs...)
 
+	// Whatever was set with SetNote described the item before this result.
+	item.Note = ""
 	var skip *SkipError
 	canceled := errors.Is(err, context.Canceled)
 	switch {

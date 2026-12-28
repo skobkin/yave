@@ -8,6 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -219,7 +222,7 @@ func TestRunResultMapping(t *testing.T) {
 			if got := h.queue.Items()[0].Outputs; !reflect.DeepEqual(got, []string{"out"}) {
 				t.Fatalf("item outputs = %q", got)
 			}
-			if !reflect.DeepEqual(s.Outputs, []string{"out"}) || s.Canceled != tt.cancel {
+			if !reflect.DeepEqual(s.Outputs, []string{"out"}) || s.Canceled != (tt.want == "a:pending") {
 				t.Fatalf("summary = %+v", s)
 			}
 		})
@@ -265,6 +268,16 @@ func TestStopOnErrorOnLastItemStopsNothing(t *testing.T) {
 	h.start(Options{StopOnError: func() bool { return true }})
 	h.next("a").finish(errors.New("boom"))
 	wantSummary(t, h.summary(), Summary{Failed: 1})
+}
+
+func TestStopOnErrorIgnoresDoneAndSkipped(t *testing.T) {
+	h := newHarness(t, "a", "b", "c", "d")
+	h.start(Options{StopOnError: func() bool { return true }})
+	h.next("a").finish(nil)
+	h.next("b").finish(&SkipError{Reason: "output exists"})
+	h.next("c").finish(errors.New("boom"))
+	wantSummary(t, h.summary(), Summary{Done: 1, Failed: 1, Skipped: 1, StoppedOnError: true})
+	h.wantStates("a:done", "b:skipped:output exists", "c:failed:boom", "d:pending")
 }
 
 func TestSkipAndRemovePendingAndAddDuringRun(t *testing.T) {
@@ -339,29 +352,51 @@ func TestSkipRacingWithCompletion(t *testing.T) {
 }
 
 func TestSkipTimerNeverTouchesNextItem(t *testing.T) {
-	h := newHarness(t, "a", "b")
-	var fire func()
-	var delay time.Duration
-	stopped := false
-	h.queue.afterFunc = func(d time.Duration, f func()) func() {
-		delay, fire = d, f
-		return func() { stopped = true }
+	tests := []struct {
+		name        string
+		grace, want time.Duration
+	}{
+		{name: "default grace", want: DefaultSkipGrace},
+		{name: "configured grace", grace: 7 * time.Second, want: 7 * time.Second},
 	}
-	h.start(Options{})
-	a := h.next("a")
-	h.queue.Skip(a.item.ID)
-	h.queue.Skip(a.item.ID)
-	a.finish(context.Canceled)
-	b := h.next("b")
-	if delay != DefaultSkipGrace || !stopped {
-		t.Fatalf("delay = %v, stopped = %v", delay, stopped)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t, "a", "b")
+			var fire func()
+			var delay time.Duration
+			stopped := false
+			h.queue.afterFunc = func(d time.Duration, f func()) func() {
+				delay, fire = d, f
+				return func() { stopped = true }
+			}
+			h.start(Options{SkipGrace: tt.grace})
+			a := h.next("a")
+			if !h.queue.Skip(a.item.ID) {
+				t.Fatal("skip refused")
+			}
+			if h.queue.Skip(a.item.ID) {
+				t.Fatal("second skip accepted")
+			}
+			a.finish(context.Canceled)
+			b := h.next("b")
+			if delay != tt.want || !stopped {
+				t.Fatalf("delay = %v, stopped = %v", delay, stopped)
+			}
+			fire() // a timer that had already fired when it was stopped
+			if b.canceled() {
+				t.Fatal("stale skip timer reached the next item")
+			}
+			b.finish(nil)
+			h.summary()
+		})
 	}
-	fire() // a timer that had already fired when it was stopped
-	if b.canceled() {
-		t.Fatal("stale skip timer reached the next item")
-	}
-	b.finish(nil)
-	h.summary()
+}
+
+func TestSkipPendingClearsNote(t *testing.T) {
+	h := newHarness(t, "a")
+	h.queue.SetNote(h.id("a"), "Will fail: no video")
+	h.queue.Skip(h.id("a"))
+	h.wantStates("a:skipped")
 }
 
 func TestCancelThenResumeCountsPerRun(t *testing.T) {
@@ -406,6 +441,15 @@ func TestCancelBeforeRunRunsNothing(t *testing.T) {
 			h.wantStates("a:pending")
 		})
 	}
+}
+
+func TestCancelWithNothingQueuedIsNotCanceled(t *testing.T) {
+	control := NewControl()
+	control.RequestCancel()
+	got := (&Queue{}).Run(control, Options{}, func(*transcode.RunControl, Item) ([]string, error) {
+		return nil, nil
+	}, nil)
+	wantSummary(t, got, Summary{})
 }
 
 func TestContextRequestedAfterCancel(t *testing.T) {
@@ -495,10 +539,98 @@ func TestSetNote(t *testing.T) {
 	h.summary()
 }
 
+func TestNoteSetWhileRunningDoesNotSurvive(t *testing.T) {
+	tests := []struct {
+		name   string
+		skip   bool
+		cancel bool
+		err    error
+		want   string
+	}{
+		{name: "back to pending", cancel: true, err: context.Canceled, want: "a:pending"},
+		{name: "user skip", skip: true, err: context.Canceled, want: "a:skipped"},
+		{name: "done", want: "a:done"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t, "a")
+			h.start(Options{})
+			a := h.next("a")
+			h.queue.SetNote(a.item.ID, "stale")
+			if tt.skip {
+				h.queue.Skip(a.item.ID)
+			}
+			if tt.cancel {
+				h.control.RequestCancel()
+			}
+			a.finish(tt.err)
+			h.summary()
+			h.wantStates(tt.want)
+		})
+	}
+}
+
 func TestUnknownID(t *testing.T) {
 	queue := &Queue{}
 	if queue.Remove(1) || queue.Skip(1) {
 		t.Fatal("unknown ID accepted")
+	}
+}
+
+func TestConcurrentUseDuringRun(t *testing.T) {
+	const seeded, workers, rounds = 100, 4, 100
+	queue := &Queue{}
+	for i := range seeded {
+		queue.Add(fmt.Sprintf("seed-%d", i))
+	}
+	checkProgress := func() {
+		if p := queue.Progress(); p.Position > p.Total {
+			t.Errorf("progress %d of %d", p.Position, p.Total)
+		}
+	}
+	var running atomic.Int32
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for w := range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			for i := range rounds {
+				queue.Add(fmt.Sprintf("worker-%d-%d", w, i))
+				items := queue.Items()
+				if len(items) == 0 {
+					continue
+				}
+				id := items[(w*31+i)%len(items)].ID
+				switch i % 3 {
+				case 0:
+					queue.Skip(id)
+				case 1:
+					queue.Remove(id)
+				case 2:
+					queue.SetNote(id, "note")
+				}
+				checkProgress()
+			}
+		}()
+	}
+	var once sync.Once
+	queue.Run(nil, Options{}, func(*transcode.RunControl, Item) ([]string, error) {
+		if n := running.Add(1); n != 1 {
+			t.Errorf("%d items running", n)
+		}
+		defer running.Add(-1)
+		once.Do(func() { close(start) })
+		checkProgress()
+		runtime.Gosched()
+		return nil, nil
+	}, nil)
+	wg.Wait()
+	for _, item := range queue.Items() {
+		if item.Status == StatusRunning {
+			t.Errorf("%s left running", item.Input)
+		}
 	}
 }
 
