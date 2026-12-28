@@ -58,6 +58,7 @@ func newRunHarness(t *testing.T) *runHarness {
 	c.audioMode.Selected = model.AudioCopy
 	c.subtitles.Selected = model.SubtitleNone
 	c.noticeHook = func(string, string) {}
+	c.status.SetText("Idle") // as the window starts
 	notifier := &fakeNotifier{}
 	c.notifier = notifier
 	c.notifyGo = func(send func()) { send() }
@@ -822,7 +823,7 @@ func TestQueueWithNoFileThatCanRun(t *testing.T) {
 		t.Errorf("the dialog text is not bounded: %d", len(text))
 	}
 	overlayButton(t, h.c.window, "Go to Input")
-	if h.c.status.Text != "Validation failed" || len(h.notifier.sent) != 0 || len(h.encoded) != 0 || h.c.log.Text != "previous log" {
+	if h.c.status.Text != "Idle" || len(h.notifier.sent) != 0 || len(h.encoded) != 0 || h.c.log.Text != "previous log" {
 		t.Errorf("status %q, notifications %v, log %q", h.c.status.Text, h.notifier.sent, h.c.log.Text)
 	}
 	if h.c.queueRunning || h.c.start.Disabled() {

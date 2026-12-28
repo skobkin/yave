@@ -2,9 +2,11 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -143,6 +145,53 @@ func TestQueueSkipCoversEveryListedPath(t *testing.T) {
 	h.wantNoFile("a_test_1.mkv")
 }
 
+func TestQueueRefusedRunKeepsThePreviousResult(t *testing.T) {
+	for _, refusal := range []string{"Cancel", "cannot start"} {
+		t.Run(refusal, func(t *testing.T) {
+			h := newRunHarness(t)
+			h.queue("a.mkv", "b.mkv")
+			h.start()
+			h.finish()
+			status, outputs := h.c.status.Text, slices.Clone(h.c.lastOutputs)
+
+			h.c.openInputs(files(t, h.dir, "c.mkv"), false)
+			if refusal == "Cancel" {
+				writeFile(t, h.path("c_test.mkv"), "old")
+				h.start()
+				h.answer("Cancel")
+			} else {
+				h.probe = func(context.Context, string) (model.MediaInfo, error) {
+					return model.MediaInfo{}, errors.New("broken")
+				}
+				h.start()
+			}
+			h.finish()
+			if h.c.status.Text != status || !slices.Equal(h.c.lastOutputs, outputs) {
+				t.Errorf("status %q, outputs %v; had %q, %v", h.c.status.Text, h.c.lastOutputs, status, outputs)
+			}
+			if !h.c.openFolder.Visible() || !h.c.playOutput.Visible() {
+				t.Error("the output buttons are gone")
+			}
+		})
+	}
+}
+
+func TestQueueRunThatDidNothingIsIdle(t *testing.T) {
+	h := newRunHarness(t)
+	h.queue("a.mkv", "b.mkv")
+	g := newGate()
+	h.probe = gatedProbe(g, "a.mkv")
+	h.start()
+	<-g.reached
+	h.c.removeQueueItem(h.item("a.mkv").ID)
+	h.c.removeQueueItem(h.item("b.mkv").ID)
+	g.release <- struct{}{}
+	h.finish()
+	if h.c.status.Text != "Idle" || len(h.notifier.sent) != 0 {
+		t.Errorf("status %q, notifications %v", h.c.status.Text, h.notifier.sent)
+	}
+}
+
 func TestQueueListsBothHardLinkedOutputs(t *testing.T) {
 	h := newRunHarness(t)
 	writeFile(t, h.path("a_test.mkv"), "old")
@@ -161,4 +210,30 @@ func TestQueueListsBothHardLinkedOutputs(t *testing.T) {
 	h.wantStatuses("done done")
 	h.wantFile("a_test.mkv", "new a.mkv")
 	h.wantFile("b_test.mkv", "new b.mkv")
+}
+
+func TestQueueLogsSkippedFilesWhoseRowsAreGone(t *testing.T) {
+	for _, phase := range []string{"check", "convert"} {
+		t.Run(phase, func(t *testing.T) {
+			h := newRunHarness(t)
+			h.queue("a.mkv", "gone.mkv")
+			g := newGate()
+			if phase == "check" {
+				h.probe = gatedProbe(g, "a.mkv")
+			} else {
+				h.encode = gatedEncode(g, "a.mkv")
+			}
+			h.start()
+			<-g.reached
+			id := h.item("gone.mkv").ID
+			h.c.skipQueueItem(id)
+			h.c.removeQueueItem(id)
+			g.release <- struct{}{}
+			h.finish()
+			line := "Skipped by the user: " + h.path("gone.mkv")
+			if strings.Count(h.c.log.Text, line) != 1 {
+				t.Errorf("log = %q", h.c.log.Text)
+			}
+		})
+	}
 }

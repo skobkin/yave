@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -69,6 +70,9 @@ type queueRun struct {
 	// skippedBefore are the rows already skipped at Start, which this run's
 	// summary does not count.
 	skippedBefore map[queue.ID]bool
+	// What the window showed before Start.
+	previousStatus  string
+	previousOutputs []string
 
 	// Run goroutine only.
 	checked map[queue.ID]checkedInput
@@ -79,14 +83,15 @@ type queueRun struct {
 	logged  map[queue.ID]bool // rows the log already tells about
 
 	// UI thread only.
-	removedSkipped int
-	lastFraction   float64
-	lastTotal      int
+	lastFraction float64
+	lastTotal    int
 
 	mu      sync.Mutex
 	live    queueLive
 	posted  bool // an update is on its way to the UI thread
 	changed bool // and it has to refresh more than the progress
+	// removed are the files skipped and then taken off the queue.
+	removed []queue.Item
 }
 
 // startQueue runs the queued files with the settings as they are now.
@@ -137,6 +142,7 @@ func (c *Controller) startQueue() {
 		live:          queueLive{checking: 1, toCheck: len(pending)},
 	}
 	c.queueRunning, c.activeQueueRun = true, r
+	r.previousStatus, r.previousOutputs = c.status.Text, c.lastOutputs
 	runDone := c.beginRun(r.control, "", fmt.Sprintf("Checking 1 of %d", len(pending)))
 	c.refresh()
 	go func() {
@@ -237,12 +243,31 @@ func (c *Controller) syncQueueRun() {
 	c.setRunProgressTitle(percentValue(figures.Fraction))
 }
 
+func (r *queueRun) noteRemoved(item queue.Item) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.removed = append(r.removed, item)
+}
+
+func (r *queueRun) removedRows() []queue.Item {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.removed)
+}
+
 // execute runs the three phases. Everything it created is cleaned up when it
 // returns.
 func (r *queueRun) execute() queueOutcome {
 	outcome := r.phases()
 	if r.log != nil {
-		for _, item := range r.c.queue.Items() {
+		// The rows first: one removed meanwhile is then in both, not neither.
+		items := r.c.queue.Items()
+		for _, item := range r.removedRows() {
+			if !slices.ContainsFunc(items, func(other queue.Item) bool { return other.ID == item.ID }) {
+				items = append(items, item)
+			}
+		}
+		for _, item := range items {
 			if item.Status == queue.StatusSkipped && !r.logged[item.ID] && !r.skippedBefore[item.ID] {
 				r.log.AppendLine("Skipped by the user: " + item.Input)
 			}
@@ -589,9 +614,10 @@ func (c *Controller) finishQueueRun(r *queueRun, outcome queueOutcome) {
 	}
 	switch outcome.kind {
 	case queueDeclined:
-		c.status.SetText("Idle")
+		c.restoreRunResult(r)
 	case queueCannotStart:
 		c.showValidationErrors(outcome.message, outcome.tab)
+		c.restoreRunResult(r)
 	default:
 		c.reportQueueRun(r, outcome)
 	}
@@ -601,9 +627,16 @@ func (c *Controller) finishQueueRun(r *queueRun, outcome queueOutcome) {
 	c.refresh()
 }
 
+// restoreRunResult brings back the previous run's summary and output buttons
+// after a run that never started converting.
+func (c *Controller) restoreRunResult(r *queueRun) {
+	c.showOutputButtons(r.previousOutputs)
+	c.status.SetText(r.previousStatus)
+}
+
 // reportQueueRun shows how a run went and notifies about it once.
 func (c *Controller) reportQueueRun(r *queueRun, outcome queueOutcome) {
-	skipped, pending := r.removedSkipped, 0
+	skipped, pending := len(r.removedRows()), 0
 	for _, item := range c.queue.Items() {
 		switch {
 		case item.Status == queue.StatusSkipped && !r.skippedBefore[item.ID]:
@@ -616,6 +649,10 @@ func (c *Controller) reportQueueRun(r *queueRun, outcome queueOutcome) {
 	stopped := !canceled && outcome.summary.StoppedOnError
 	if !canceled && !stopped {
 		pending = 0 // added after the run ended
+	}
+	if !canceled && outcome.summary.Done+outcome.summary.Failed+skipped == 0 {
+		c.status.SetText("Idle") // every file left the queue before its turn
+		return
 	}
 	elapsed := formatClock(time.Since(r.started))
 	var counts []string

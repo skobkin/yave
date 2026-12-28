@@ -332,10 +332,12 @@ func (c *Controller) skipQueueItem(id queue.ID) {
 
 func (c *Controller) removeQueueItem(id queue.ID) {
 	// The run's summary counts skipped files, also once their row is gone.
-	if r := c.activeQueueRun; r != nil && !r.skippedBefore[id] && slices.ContainsFunc(c.queue.Items(), func(item queue.Item) bool {
-		return item.ID == id && item.Status == queue.StatusSkipped
-	}) {
-		r.removedSkipped++
+	if r := c.activeQueueRun; r != nil && !r.skippedBefore[id] {
+		items := c.queue.Items()
+		i := slices.IndexFunc(items, func(item queue.Item) bool { return item.ID == id })
+		if i >= 0 && items[i].Status == queue.StatusSkipped {
+			r.noteRemoved(items[i])
+		}
 	}
 	c.queue.Remove(id)
 	c.refresh()
