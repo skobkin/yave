@@ -344,7 +344,7 @@ func TestQueueCollidingOutputs(t *testing.T) {
 			if tt.button != "" {
 				h.question()
 				text := h.dialogText()
-				if strings.Count(text, h.path("a_test.mkv")) != 1 || !strings.Contains(text, "1 file will get a numbered name") {
+				if strings.Count(text, h.path("a_test.mkv")) != 1 || !strings.Contains(text, "1 file collides with another in the queue and will get a numbered name, unless") {
 					t.Errorf("question = %q", text)
 				}
 				if h.c.status.Text != "Waiting for an answer" {

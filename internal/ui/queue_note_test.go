@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -127,4 +128,37 @@ func TestQueueNotesLeadWithTheCause(t *testing.T) {
 			t.Errorf("note = %q", note)
 		}
 	})
+}
+
+func TestQueueSkipCoversEveryListedPath(t *testing.T) {
+	h := newRunHarness(t)
+	writeFile(t, h.path("a_test.mkv"), "old")
+	h.queue("a.mkv", "a.mp4", "b.mkv")
+	h.start()
+	h.question()
+	h.c.openInputs([]string{h.path("a_test.mkv")}, false)
+	h.answer("Skip those files")
+	h.finish()
+	h.wantStatuses("skipped skipped done done")
+	h.wantNoFile("a_test_1.mkv")
+}
+
+func TestQueueListsBothHardLinkedOutputs(t *testing.T) {
+	h := newRunHarness(t)
+	writeFile(t, h.path("a_test.mkv"), "old")
+	if err := os.Link(h.path("a_test.mkv"), h.path("b_test.mkv")); err != nil {
+		t.Skip(err)
+	}
+	h.queue("a.mkv", "b.mkv")
+	h.start()
+	h.question()
+	text := h.dialogText()
+	if !strings.Contains(text, h.path("a_test.mkv")) || !strings.Contains(text, h.path("b_test.mkv")) || strings.Contains(text, "numbered") {
+		t.Errorf("question = %q", text)
+	}
+	h.answer("Overwrite")
+	h.finish()
+	h.wantStatuses("done done")
+	h.wantFile("a_test.mkv", "new a.mkv")
+	h.wantFile("b_test.mkv", "new b.mkv")
 }

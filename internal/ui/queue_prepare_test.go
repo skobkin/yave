@@ -74,6 +74,10 @@ func TestAssignOutput(t *testing.T) {
 		{name: "not named", wanted: "out.mkv", taken: free, answer: answerOverwrite, skip: true},
 		{name: "rename", wanted: "out.mkv", taken: free, answer: answerRename, want: "out_1.mkv"},
 		{name: "skip", wanted: "out.mkv", taken: free, answer: answerSkip, asked: asked, skip: true},
+		{
+			name: "skip beats taken", wanted: "out.mkv", answer: answerSkip, asked: asked, skip: true,
+			taken: func(p string) bool { return p == at("out.mkv") },
+		},
 		{name: "nothing asked", wanted: "out.mkv", taken: free, skip: true},
 		{
 			name: "taken beats approval", wanted: "out.mkv", answer: answerOverwrite, asked: asked, want: "out_2.mkv",
@@ -111,6 +115,27 @@ func TestForecastOverwrites(t *testing.T) {
 		{items[3], at("new.mkv")},
 	}, items, nil)
 	if !slices.Equal(existing, []string{at("old.mkv")}) || collisions != 2 {
+		t.Fatalf("existing = %v, collisions = %d", existing, collisions)
+	}
+}
+
+// A rename replaces one directory entry, so two names of one file are two
+// targets; one entry reached by two paths is one.
+func TestForecastOverwritesComparesDirectoryEntries(t *testing.T) {
+	target, link := linkedDir(t)
+	at := func(name string) string { return filepath.Join(target, name) }
+	writeFile(t, at("one.mkv"), "x")
+	if err := os.Link(at("one.mkv"), at("two.mkv")); err != nil {
+		t.Skip(err)
+	}
+	items := []queue.Item{{ID: 1, Input: at("a.mkv")}, {ID: 2, Input: at("b.mkv")}, {ID: 3, Input: at("c.mkv")}, {ID: 4, Input: at("d.mkv")}}
+	existing, collisions := forecastOverwrites([]wantedOutput{
+		{items[0], at("one.mkv")},
+		{items[1], at("two.mkv")},
+		{items[2], at("new.mkv")},
+		{items[3], filepath.Join(link, "new.mkv")},
+	}, items, nil)
+	if !slices.Equal(existing, []string{at("one.mkv"), at("two.mkv")}) || collisions != 1 {
 		t.Fatalf("existing = %v, collisions = %d", existing, collisions)
 	}
 }

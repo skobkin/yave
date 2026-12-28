@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -224,6 +225,11 @@ func assignOutput(input, wanted string, taken func(string) bool, answer overwrit
 		}
 		return renamed, map[string]bool{}, nil
 	}
+	// Skipping covers every file that wants a listed name, whatever has
+	// happened to that name since.
+	if _, listed := asked[absolutePath(wanted)]; listed && answer == answerSkip {
+		return "", nil, &queue.SkipError{Reason: "output exists: " + filepath.Base(wanted)}
+	}
 	if taken(wanted) {
 		return rename()
 	}
@@ -251,23 +257,37 @@ type wantedOutput struct {
 	base string
 }
 
+// sameEntry reports whether two paths name one directory entry, which is what
+// a rename replaces. Hard links to one file are different entries.
+func sameEntry(a, b string) bool {
+	a, b = absolutePath(a), absolutePath(b)
+	if a == b {
+		return true
+	}
+	dirA, errA := os.Stat(filepath.Dir(a))
+	dirB, errB := os.Stat(filepath.Dir(b))
+	if errA != nil || errB != nil || !os.SameFile(dirA, dirB) {
+		return false
+	}
+	nameA, nameB := filepath.Base(a), filepath.Base(b)
+	// Names that differ in case alone are one entry where case is ignored.
+	return nameA == nameB || strings.EqualFold(nameA, nameB) && refTo(a).same(refTo(b))
+}
+
 // forecastOverwrites says what the overwrite question has to be about: the
 // files an approval would really replace, in queue order, and how many files
 // get a numbered name because the queue itself needs theirs.
 func forecastOverwrites(files []wantedOutput, items []queue.Item, published []publishedOutput) (existing []string, collisions int) {
 	paths := newQueuePaths(items, published)
-	var claimed []pathRef
+	var claimed []string
 	for _, file := range files {
-		ref := refTo(file.base)
-		taken := paths.taken(file.base, file.item)
-		for _, other := range claimed {
-			taken = taken || other.same(ref)
-		}
+		taken := paths.taken(file.base, file.item) ||
+			slices.ContainsFunc(claimed, func(other string) bool { return sameEntry(other, file.base) })
 		if taken {
 			collisions++
 			continue
 		}
-		claimed = append(claimed, ref)
+		claimed = append(claimed, file.base)
 		if len(existingPaths([]string{file.base})) > 0 {
 			existing = append(existing, file.base)
 		}

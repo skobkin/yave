@@ -379,9 +379,9 @@ func (c *Controller) askQueueOverwrite(existing []string, collisions int, answer
 	message := overwritePromptMessage(existing)
 	switch {
 	case collisions == 1:
-		message += "\n\n1 file will get a numbered name because it collides with another in the queue."
+		message += "\n\n1 file collides with another in the queue and will get a numbered name, unless its name is listed above and you skip those files."
 	case collisions > 1:
-		message += fmt.Sprintf("\n\n%d files will get a numbered name because they collide inside the queue.", collisions)
+		message += fmt.Sprintf("\n\n%d files collide inside the queue and will get numbered names, except any whose name is listed above if you skip those files.", collisions)
 	}
 	send := func(answer overwriteAnswer) func() {
 		return func() {
@@ -565,7 +565,8 @@ func (r *queueRun) guardPublication(job *trimExportJob, item queue.Item) {
 			continue
 		}
 		job.stages[i].Publish = func() error {
-			if job.approved[path] && (!r.asked.holds(path) || r.takenBy(item)(path)) {
+			// The identity check comes last, closest to the rename.
+			if job.approved[path] && (r.takenBy(item)(path) || !r.asked.holds(path)) {
 				delete(job.approved, path)
 			}
 			return publish()
