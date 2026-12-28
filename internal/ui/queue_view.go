@@ -19,8 +19,11 @@ const (
 	// queueMaxHeight caps the list so that a long queue scrolls instead
 	// of growing the window or squeezing out the media panel.
 	queueMaxHeight = 170
-	// tooltipLineRunes is where a queue row's tooltip wraps.
-	tooltipLineRunes = 80
+	// A queue row's tooltip is bounded: the window's minimum size includes
+	// the tooltip's, shown or not, and a note may hold all of ffprobe's
+	// complaints.
+	tooltipMaxTextWidth = 560
+	tooltipMaxLines     = 8
 )
 
 // queueRow is one reused row of the queue list.
@@ -62,16 +65,12 @@ func (c *Controller) updateQueuePanel(items []queue.Item) {
 		return
 	}
 	setShown(c.queuePanel, len(items) > 0)
-	if len(c.queueRowViews) != len(items) {
-		c.tips.cancel() // its anchor may be on the way out
-		c.queueRows.RemoveAll()
-		c.queueRowViews = make([]*queueRow, len(items))
-		for i := range items {
-			c.queueRowViews[i] = c.newQueueRow()
-			c.queueRows.Add(c.queueRowViews[i].view)
-		}
+	resized := len(c.queueRowViews) != len(items)
+	if resized {
+		c.resizeQueueRows(len(items))
 	}
 	if len(items) == 0 {
+		c.queueScroll.ScrollToTop()
 		return
 	}
 	header := fmt.Sprintf("Queue: %d files", len(items))
@@ -87,13 +86,35 @@ func (c *Controller) updateQueuePanel(items []queue.Item) {
 	if c.queueScroll.MinSize().Height != height {
 		c.queueScroll.SetMinSize(fyne.NewSize(0, height))
 	}
+	if resized {
+		// The scroll keeps its offset, which may now lie past the last row.
+		offset := min(c.queueScroll.Offset.Y, max(0, c.queueRows.MinSize().Height-height))
+		c.queueScroll.ScrollToOffset(fyne.NewPos(0, offset))
+	}
+}
+
+// resizeQueueRows adds or drops row widgets at the end until there are n,
+// laying the list out once: adding them one by one takes quadratic time.
+func (c *Controller) resizeQueueRows(n int) {
+	c.tips.cancel() // its anchor may be on the way out
+	for len(c.queueRowViews) < n {
+		c.queueRowViews = append(c.queueRowViews, c.newQueueRow())
+	}
+	clear(c.queueRowViews[n:])
+	c.queueRowViews = c.queueRowViews[:n]
+	objects := make([]fyne.CanvasObject, n)
+	for i, row := range c.queueRowViews {
+		objects[i] = row.view
+	}
+	c.queueRows.Objects = objects
+	c.queueRows.Refresh()
 }
 
 func (c *Controller) newQueueRow() *queueRow {
 	row := &queueRow{icon: widget.NewIcon(nil), name: widget.NewLabel(""), status: widget.NewLabel("")}
 	row.name.Truncation = fyne.TextTruncateEllipsis
 	row.status.Truncation = fyne.TextTruncateEllipsis
-	tip := func() string { return row.tip }
+	tip := func() string { return tooltipText(row.tip) }
 	row.pick = newTipButtonFunc(c.tips, nil, tip, func() { c.selectQueueItem(row.id) })
 	row.skip = newTipButton(c.tips, theme.MediaSkipNextIcon(), "Skip this file", func() { c.skipQueueItem(row.id) })
 	row.remove = newTipButton(c.tips, theme.DeleteIcon(), "Remove from the queue", func() { c.removeQueueItem(row.id) })
@@ -134,7 +155,7 @@ func (c *Controller) updateQueueRow(row *queueRow, item queue.Item) {
 		row.status.Importance = tone
 		row.status.SetText(status)
 		row.status.Refresh()
-		row.tip = wrapRunes(item.Input+"\n"+status, tooltipLineRunes)
+		row.tip = item.Input + "\n" + status
 	}
 
 	running := item.Status == queue.StatusRunning
@@ -201,19 +222,50 @@ func queueStatusStyle(status queue.Status) (fyne.Resource, widget.Importance) {
 	}
 }
 
-// wrapRunes breaks lines longer than width, so a long path or error text
-// stays inside the window as a tooltip.
-func wrapRunes(text string, width int) string {
+// tooltipText wraps text to tooltipMaxTextWidth and cuts it after
+// tooltipMaxLines.
+func tooltipText(text string) string {
 	var lines []string
 	for line := range strings.SplitSeq(text, "\n") {
 		runes := []rune(line)
-		for len(runes) > width {
-			lines = append(lines, string(runes[:width]))
-			runes = runes[width:]
+		for {
+			if len(lines) == tooltipMaxLines {
+				lines[len(lines)-1] = withEllipsis(lines[len(lines)-1])
+				return strings.Join(lines, "\n")
+			}
+			n := fittingRunes(runes)
+			lines = append(lines, string(runes[:n]))
+			if runes = runes[n:]; len(runes) == 0 {
+				break
+			}
 		}
-		lines = append(lines, string(runes))
 	}
 	return strings.Join(lines, "\n")
+}
+
+func tooltipTextWidth(text string) float32 {
+	return fyne.MeasureText(text, theme.TextSize(), fyne.TextStyle{}).Width
+}
+
+// fittingRunes is how many of runes one tooltip line holds, at least one.
+func fittingRunes(runes []rune) int {
+	var width float32
+	for i, r := range runes {
+		width += tooltipTextWidth(string(r))
+		if width > tooltipMaxTextWidth && i > 0 {
+			return i
+		}
+	}
+	return len(runes)
+}
+
+// withEllipsis ends line with "…", shortening it to keep it within width.
+func withEllipsis(line string) string {
+	runes := []rune(line)
+	for len(runes) > 0 && tooltipTextWidth(string(runes)+"…") > tooltipMaxTextWidth {
+		runes = runes[:len(runes)-1]
+	}
+	return string(runes) + "…"
 }
 
 func setText(label *widget.Label, text string) {

@@ -578,3 +578,103 @@ func TestNewQueuesEveryArgument(t *testing.T) {
 		t.Fatalf("input = %q", c.inputPath)
 	}
 }
+
+func manyFiles(t *testing.T, dir, prefix string, n int) []string {
+	t.Helper()
+	names := make([]string, n)
+	for i := range names {
+		names[i] = fmt.Sprintf("%s%02d.mkv", prefix, i)
+	}
+	return files(t, dir, names...)
+}
+
+func TestQueueListStaysInViewWhenRowsGo(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	drop(c, manyFiles(t, dir, "a", 40)...)
+	// No event loop lays the list out here.
+	layoutList := func() {
+		c.queueScroll.Resize(fyne.NewSize(600, c.queueScroll.MinSize().Height))
+		c.queueRows.Resize(fyne.NewSize(600, c.queueRows.MinSize().Height))
+	}
+	maxOffset := func() float32 {
+		return max(0, c.queueRows.MinSize().Height-c.queueScroll.MinSize().Height)
+	}
+	layoutList()
+	c.queueScroll.ScrollToBottom()
+	if c.queueScroll.Offset.Y == 0 {
+		t.Fatal("the list must be scrolled for this test")
+	}
+
+	for _, item := range c.queue.Items()[:20] {
+		c.queue.Remove(item.ID)
+	}
+	c.refresh()
+	if got := c.queueScroll.Offset.Y; got > maxOffset() {
+		t.Fatalf("offset = %v past the last row (%v)", got, maxOffset())
+	}
+
+	layoutList()
+	c.queueScroll.ScrollToBottom()
+	fynetest.Tap(c.queueClear)
+	if got := c.queueScroll.Offset.Y; got != 0 {
+		t.Fatalf("offset = %v after Clear", got)
+	}
+	drop(c, manyFiles(t, dir, "b", 40)...)
+	if got := c.queueScroll.Offset.Y; got != 0 {
+		t.Fatalf("offset = %v in a new queue", got)
+	}
+}
+
+func TestRowWidgetsAreKeptWhenTheCountChanges(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	paths := files(t, dir, "a.mkv", "b.mkv", "c.mkv")
+	drop(c, paths...)
+	views := slices.Clone(c.queueRowViews)
+
+	fynetest.Tap(c.queueRowViews[0].remove)
+
+	if len(c.queueRowViews) != 2 || len(c.queueRows.Objects) != 2 ||
+		c.queueRowViews[0] != views[0] || c.queueRowViews[1] != views[1] {
+		t.Fatal("the remaining row widgets must be reused")
+	}
+	// A reused row is rebound to its new item.
+	row := c.queueRowViews[0]
+	if row.name.Text != "b.mkv" || row.id != c.queue.Items()[0].ID || !strings.Contains(row.pick.tip(), "b.mkv") {
+		t.Fatalf("row = %q %d %q", row.name.Text, row.id, row.pick.tip())
+	}
+	if row.name.TextStyle.Bold || row.pick.Importance != widget.LowImportance {
+		t.Fatal("the highlight of the removed row stayed")
+	}
+	fynetest.Tap(row.pick)
+	if c.inputPath != paths[1] {
+		t.Fatalf("input = %q, want %q", c.inputPath, paths[1])
+	}
+
+	drop(c, files(t, dir, "d.mkv")...)
+	if len(c.queueRows.Objects) != 3 || c.queueRowViews[0] != views[0] || c.queueRowViews[2].name.Text != "d.mkv" {
+		t.Fatal("a row must be added after the existing ones")
+	}
+}
+
+func TestQueueTooltipDoesNotGrowTheWindow(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	drop(c, files(t, dir, "a.mkv", "b.mkv")...)
+	for name, note := range map[string]string{
+		"words": strings.Repeat("ffprobe: invalid data found ", 215),
+		"wide":  strings.Repeat("W", 6000),
+		"lines": strings.Repeat("error\n", 1000),
+	} {
+		c.queue.SetNote(c.queue.Items()[1].ID, note)
+		c.refresh()
+		text := c.queueRowViews[1].pick.tip()
+		c.tips.label.SetText(text)
+		// The layer's minimum is part of the window's, shown or not.
+		size := c.tips.layer.MinSize()
+		if size.Width > minWindowWidth || size.Height > minWindowHeight/2 {
+			t.Errorf("%s: tooltip minimum = %v", name, size)
+		}
+		if !strings.HasSuffix(text, "…") {
+			t.Errorf("%s: a cut tooltip must say so: %q", name, text)
+		}
+	}
+}
