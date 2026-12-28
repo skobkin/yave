@@ -380,13 +380,14 @@ func TestStaticPreviewsAreDecodedWiderOnlyInFullscreen(t *testing.T) {
 
 	c.requestPreview(at)
 	h.waitForWidth(t, previewImageWidth)
+	// The fetch records its width before the result reaches the UI.
+	h.pump(t, func() bool {
+		shown := c.previews.displayedAt
+		return shown != nil && *shown == at
+	})
 
 	// The small frame is cached under its width; entering full-screen must
 	// not be satisfied by it — it asks for a sharper one.
-	small := c.previews.displayedAt
-	if small == nil || *small != at {
-		t.Fatalf("the normal preview did not land at %s", at)
-	}
 	c.enterFullscreen()
 	want := previewDecodeWidth(c.window.Canvas().Size(), c.window.Canvas().Scale())
 	if want <= previewImageWidth {
@@ -398,6 +399,11 @@ func TestStaticPreviewsAreDecodedWiderOnlyInFullscreen(t *testing.T) {
 	// without another extraction.
 	before := len(h.fetchedWidths())
 	c.exitFullscreen()
+	// A cache hit displays at once; a miss would leave the request pending
+	// behind the debounce, which drain does not outlast.
+	if c.previews.pendingAt != nil {
+		t.Errorf("leaving full-screen requested a new extraction at %s", *c.previews.pendingAt)
+	}
 	h.drain()
 	if got := h.fetchedWidths(); len(got) != before {
 		t.Errorf("leaving full-screen extracted again (%v); the %dpx frame is cached", got, previewImageWidth)
