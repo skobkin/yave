@@ -321,3 +321,42 @@ func TestQueueSaysWhyAnOutputWasKept(t *testing.T) {
 		})
 	}
 }
+
+func TestQueueEmptyRunKeepsThePreviousResult(t *testing.T) {
+	h := newRunHarness(t)
+	h.queue("a.mkv", "b.mkv")
+	h.start()
+	h.finish()
+	status, outputs := h.c.status.Text, slices.Clone(h.c.lastOutputs)
+
+	h.c.openInputs(files(t, h.dir, "c.mkv"), false)
+	g := newGate()
+	h.probe = gatedProbe(g)
+	h.start()
+	<-g.reached
+	h.c.removeQueueItem(h.item("c.mkv").ID)
+	g.release <- struct{}{}
+	h.finish()
+	if h.c.status.Text != status || !slices.Equal(h.c.lastOutputs, outputs) || !h.c.openFolder.Visible() {
+		t.Errorf("status %q, outputs %v; had %q, %v", h.c.status.Text, h.c.lastOutputs, status, outputs)
+	}
+	if len(h.notifier.sent) != 1 {
+		t.Errorf("notifications = %v", h.notifier.sent)
+	}
+}
+
+// A single export that finished while files were being queued left its parts.
+func TestQueueRefusedRunKeepsThePartsList(t *testing.T) {
+	h := newRunHarness(t)
+	writeFile(t, h.path("a_test.mkv"), "old")
+	h.queue("a.mkv", "b.mkv")
+	h.pump(func() bool { return !h.c.inspecting }, "inspection")
+	parts := []string{h.path("p1.mkv"), h.path("p2.mkv")}
+	h.c.showRunActions(parts)
+	h.start()
+	h.answer("Cancel")
+	h.finish()
+	if !h.c.runResult.Visible() || h.c.runResult.Text != "p1.mkv\np2.mkv" || !slices.Equal(h.c.lastOutputs, parts) {
+		t.Errorf("list %q (visible %v), outputs %v", h.c.runResult.Text, h.c.runResult.Visible(), h.c.lastOutputs)
+	}
+}

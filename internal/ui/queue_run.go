@@ -73,6 +73,7 @@ type queueRun struct {
 	// What the window showed before Start.
 	previousStatus  string
 	previousOutputs []string
+	previousListed  bool // the outputs were listed under the buttons
 
 	// Run goroutine only.
 	checked map[queue.ID]checkedInput
@@ -143,6 +144,7 @@ func (c *Controller) startQueue() {
 	}
 	c.queueRunning, c.activeQueueRun = true, r
 	r.previousStatus, r.previousOutputs = c.status.Text, c.lastOutputs
+	r.previousListed = c.runResult.Visible()
 	runDone := c.beginRun(r.control, "", fmt.Sprintf("Checking 1 of %d", len(pending)))
 	c.refresh()
 	go func() {
@@ -644,7 +646,11 @@ func (c *Controller) finishQueueRun(r *queueRun, outcome queueOutcome) {
 // restoreRunResult brings back the previous run's summary and output buttons
 // after a run that never started converting.
 func (c *Controller) restoreRunResult(r *queueRun) {
-	c.showOutputButtons(r.previousOutputs)
+	if r.previousListed {
+		c.showRunActions(r.previousOutputs)
+	} else {
+		c.showOutputButtons(r.previousOutputs)
+	}
 	c.status.SetText(r.previousStatus)
 }
 
@@ -665,7 +671,7 @@ func (c *Controller) reportQueueRun(r *queueRun, outcome queueOutcome) {
 		pending = 0 // added after the run ended
 	}
 	if !canceled && outcome.summary.Done+outcome.summary.Failed+skipped == 0 {
-		c.status.SetText("Idle") // every file left the queue before its turn
+		c.restoreRunResult(r) // every file left the queue before its turn
 		return
 	}
 	elapsed := formatClock(time.Since(r.started))
