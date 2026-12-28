@@ -166,14 +166,44 @@ func shortReason(reason, input string) string {
 
 // withoutPath drops "path: " and calls any other mention of path "the input".
 // Only the whole path counts, as other files' paths may start or end with it.
+// No pattern is built from path: a file name may be any bytes.
 func withoutPath(reason, path string) string {
-	// Where a path can start and end in a message.
-	whole := regexp.MustCompile(`(?m)(^|[ "'(])` + regexp.QuoteMeta(path) + `(: |$|["':)]|\.$)`)
-	return whole.ReplaceAllStringFunc(reason, func(found string) string {
-		match := whole.FindStringSubmatch(found)
-		if match[2] == ": " {
-			return match[1]
+	if path == "" {
+		return reason
+	}
+	var out strings.Builder
+	done := 0 // how much of reason is in out
+	for from := 0; ; {
+		i := strings.Index(reason[from:], path)
+		if i < 0 {
+			break
 		}
-		return match[1] + "the input" + match[2]
-	})
+		start, end := from+i, from+i+len(path)
+		from = start + 1
+		if start < done || !pathStartsAt(reason, start) || !pathEndsAt(reason, end) {
+			continue
+		}
+		out.WriteString(reason[done:start])
+		if strings.HasPrefix(reason[end:], ": ") {
+			end += len(": ")
+		} else {
+			out.WriteString("the input")
+		}
+		done, from = end, end
+	}
+	return out.String() + reason[done:]
+}
+
+func pathStartsAt(s string, i int) bool {
+	return i == 0 || strings.IndexByte("\n \"'(", s[i-1]) >= 0
+}
+
+func pathEndsAt(s string, i int) bool {
+	rest := s[i:]
+	switch {
+	case rest == "", strings.IndexByte("\n\"':)", rest[0]) >= 0:
+		return true
+	default: // a sentence's final dot
+		return rest == "." || strings.HasPrefix(rest, ".\n")
+	}
 }

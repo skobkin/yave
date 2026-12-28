@@ -360,3 +360,41 @@ func TestQueueRefusedRunKeepsThePartsList(t *testing.T) {
 		t.Errorf("list %q (visible %v), outputs %v", h.c.runResult.Text, h.c.runResult.Visible(), h.c.lastOutputs)
 	}
 }
+
+// Linux file names are bytes, and some are no UTF-8.
+func TestShortReasonTakesAnyBytes(t *testing.T) {
+	const input = "/v/caf\xe9 [1](2).mkv"
+	for reason, want := range map[string]string{
+		"input file does not exist: " + input: "input file does not exist: the input",
+		input + ": broken \xff":               "broken \xff",
+		"cannot write " + input + "_x":        "cannot write " + input + "_x",
+		fmt.Sprintf("inspect media %q with ffprobe: %s: Invalid data found", input, input): "Invalid data found",
+	} {
+		if got := shortReason(reason, input); got != want {
+			t.Errorf("shortReason(%q) = %q, want %q", reason, got, want)
+		}
+	}
+}
+
+func TestQueueRunsFilesWithNamesThatAreNotUTF8(t *testing.T) {
+	h := newRunHarness(t)
+	good, bad := "caf\xe9.mkv", "br\xf6ken.mkv"
+	if err := os.WriteFile(h.path(bad), []byte("x"), 0o600); err != nil {
+		t.Skip("the file system wants UTF-8 names:", err)
+	}
+	h.probe = func(_ context.Context, input string) (model.MediaInfo, error) {
+		if filepath.Base(input) == bad {
+			return model.MediaInfo{}, fmt.Errorf("inspect media %q with ffprobe: %s: Invalid data found", input, input)
+		}
+		return videoMedia(), nil
+	}
+	h.queue("a.mkv", good, bad)
+	h.start()
+	h.finish()
+	h.wantStatuses("done done failed")
+	// The template sanitizes a byte that is no letter.
+	h.wantFile("caf_test.mkv", "new "+good)
+	if note := h.item(bad).Note; note != "Invalid data found" {
+		t.Errorf("note = %q", note)
+	}
+}
