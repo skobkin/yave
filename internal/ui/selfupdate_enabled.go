@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
+	"sync/atomic"
 
 	updates "github.com/skobkin/go4updates"
 	"github.com/skobkin/go4updates/selfupdate"
@@ -32,8 +34,11 @@ func newSelfUpdate(executable string) (fyneupdate.SelfUpdate, func(context.Conte
 			func(context.Context) error { return nil },
 			fmt.Errorf("configure self-update: %w", err)
 	}
-	adapted := backupAware{Updater: selfupdater.New(updater), target: executable}
-	return fyneupdate.SelfUpdate{Updater: adapted}, updater.Cleanup, nil
+	adapted := &backupAware{Updater: selfupdater.New(updater), target: executable}
+	cleanup := func(ctx context.Context) error {
+		return adapted.recordCleanup(updater.Cleanup(ctx))
+	}
+	return fyneupdate.SelfUpdate{Updater: adapted}, cleanup, nil
 }
 
 // backupAware rewords the library's answer to the backup of an earlier
@@ -44,16 +49,26 @@ type backupAware struct {
 
 	// target is the executable being updated; empty when unknown.
 	target string
+	// cleanupDenied is set when this copy may not delete the backup, so that
+	// a restart would only find it again.
+	cleanupDenied atomic.Bool
+}
+
+// recordCleanup notes whether the startup cleanup failed for good and returns
+// its error unchanged.
+func (b *backupAware) recordCleanup(err error) error {
+	b.cleanupDenied.Store(err != nil && permanentCleanupError(err, runtime.GOOS))
+	return err
 }
 
 // Check implements fyneupdate.Updater.
-func (b backupAware) Check(ctx context.Context, result updates.Result) (string, error) {
+func (b *backupAware) Check(ctx context.Context, result updates.Result) (string, error) {
 	asset, err := b.Updater.Check(ctx, result)
 	return asset, b.explain(err)
 }
 
 // Apply implements fyneupdate.Updater.
-func (b backupAware) Apply(
+func (b *backupAware) Apply(
 	ctx context.Context, result updates.Result, onProgress func(fyneupdate.Progress),
 ) (fyneupdate.Applied, error) {
 	applied, err := b.Updater.Apply(ctx, result, onProgress)
@@ -67,12 +82,18 @@ func (b backupAware) Apply(
 
 // explain replaces the backup error only while the program is in place.
 // Without it the library's advice to recover the backup is right.
-func (b backupAware) explain(err error) error {
+func (b *backupAware) explain(err error) error {
 	if !errors.Is(err, selfupdate.ErrBackupExists) || errors.Is(err, selfupdate.ErrReplaced) {
 		return err
 	}
 	if info, statErr := os.Stat(b.target); statErr != nil || !info.Mode().IsRegular() {
 		return err
+	}
+	if b.cleanupDenied.Load() {
+		return &fyneupdate.Error{
+			Summary: "The previous version kept by an earlier update cannot be removed: no write access to the installation directory",
+			Err:     err,
+		}
 	}
 	installed := errUpdateInstalled()
 	installed.Err = err

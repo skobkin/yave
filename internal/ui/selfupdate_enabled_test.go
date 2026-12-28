@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"syscall"
 	"testing"
 
 	updates "github.com/skobkin/go4updates"
@@ -126,6 +127,73 @@ func TestBackupOfAnotherCopyAsksForRestart(t *testing.T) {
 	}
 }
 
+// Restarting only repeats a cleanup that lacks the permission to delete the
+// backup, so it must not be advised.
+func TestBackupThatCannotBeRemoved(t *testing.T) {
+	tests := []struct {
+		name        string
+		cleanupErr  error
+		wantRestart bool
+	}{
+		{name: "cleanup succeeded", wantRestart: true},
+		{name: "cleanup may succeed later", cleanupErr: errors.New("busy"), wantRestart: true},
+		{name: "read-only filesystem", cleanupErr: errors.Join(syscall.EROFS)},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			selfUpdate, _, err := newSelfUpdate(executableWithBackup(t, true))
+			if err != nil {
+				t.Fatal(err)
+			}
+			updater, ok := selfUpdate.Updater.(*backupAware)
+			if !ok {
+				t.Fatalf("updater = %T, want *backupAware", selfUpdate.Updater)
+			}
+			if got := updater.recordCleanup(tc.cleanupErr); got != tc.cleanupErr { //nolint:errorlint // the very same error must come back
+				t.Fatalf("recordCleanup = %v, want %v", got, tc.cleanupErr)
+			}
+
+			_, err = updater.Check(context.Background(), installedResult())
+
+			var updateErr *fyneupdate.Error
+			if !errors.As(err, &updateErr) || !errors.Is(err, selfupdate.ErrBackupExists) || updateErr.Retryable {
+				t.Fatalf("error = %v, want a final update error keeping its cause", err)
+			}
+			if got := updateErr.Summary == errUpdateInstalled().Summary; got != tc.wantRestart {
+				t.Fatalf("summary = %q, want restart advice %v", updateErr.Summary, tc.wantRestart)
+			}
+		})
+	}
+}
+
+// The cleanup newSelfUpdate returns must feed that decision.
+func TestCleanupRecordsMissingPermission(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs directory permissions that apply to this user")
+	}
+	target := executableWithBackup(t, true)
+	dir := filepath.Dir(target)
+	if err := os.Chmod(dir, 0o500); err != nil { // #nosec G302 -- a directory needs its execute bit
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) // #nosec G302 -- restored so it can be removed
+	selfUpdate, cleanup, err := newSelfUpdate(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cleanup(context.Background()); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("cleanup = %v, want a permission error", err)
+	}
+	_, err = selfUpdate.Updater.Check(context.Background(), installedResult())
+
+	var updateErr *fyneupdate.Error
+	if !errors.As(err, &updateErr) || updateErr.Summary == errUpdateInstalled().Summary {
+		t.Fatalf("error = %v, want no advice to restart", err)
+	}
+}
+
 // Apply only meets the backup after a download, so the library's answer is
 // scripted.
 func TestBackupDuringApply(t *testing.T) {
@@ -148,7 +216,7 @@ func TestBackupDuringApply(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			updater := backupAware{
+			updater := &backupAware{
 				target: executableWithBackup(t, tc.targetExists),
 				Updater: stubUpdater{apply: func(context.Context, func(fyneupdate.Progress)) (fyneupdate.Applied, error) {
 					return tc.applied, tc.err
