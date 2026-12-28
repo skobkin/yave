@@ -39,6 +39,7 @@ var (
 // paths — so the run goroutine and every stage closure read only the job
 // and never the mutable controller state.
 type trimExportJob struct {
+	inputPath   string // the file being converted
 	stages      []transcode.Stage
 	outputs     []string        // user-visible targets, in publication order
 	approved    map[string]bool // per-path overwrite approval from the dialog
@@ -171,6 +172,11 @@ func (c *Controller) exportSource() exportSource {
 		trim:        trim,
 		mode:        c.trimExportMode,
 	}
+}
+
+// targets lists the files an export of this source to base would create.
+func (s exportSource) targets(base string) []string {
+	return exportTargetPaths(s.mode, s.trim, base)
 }
 
 // exportPlan is the abstract export shape: the realized stages, the
@@ -411,6 +417,7 @@ func (c *Controller) buildTrimExportJob(cp model.Profile, baseOutput string, app
 // the job and their captured paths.
 func buildTrimExportJob(src exportSource, cp model.Profile, baseOutput string, approved map[string]bool) (*trimExportJob, error) {
 	job := &trimExportJob{
+		inputPath:   src.inputPath,
 		approved:    approved,
 		ffmpegPath:  src.ffmpegPath,
 		ffprobePath: src.ffprobePath,

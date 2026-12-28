@@ -166,7 +166,11 @@ func (c *Controller) startConversion() {
 	// now are named, and only those may later be published with replace
 	// semantics. The base template is resolved once here so every part
 	// of a multi-segment export shares one {datetime}.
-	targets := exportTargetPaths(c.trimExportMode, c.trimRequest(), resolved)
+	// Fyne delivers file drops while a dialog is open, so everything the
+	// answer to the overwrite dialog acts on is captured here: it must be
+	// about the file the question named, not the one selected by then.
+	src, caps := c.exportSource(), c.caps
+	targets := src.targets(resolved)
 	// A target that exists but is not a regular file (typically a
 	// directory) can never be published over — reject the run before
 	// the overwrite dialog instead of failing halfway through a
@@ -177,11 +181,12 @@ func (c *Controller) startConversion() {
 	}
 	existing := existingPaths(targets)
 	start := func(approved map[string]bool) {
-		job, err := c.buildTrimExportJob(cp, resolved, approved)
+		job, err := buildTrimExportJob(src, cp, resolved, approved)
 		if err != nil {
 			c.showRunError("Export planning failed", err.Error())
 			return
 		}
+		c.outputPath = resolved
 		c.runJob(job, messages)
 	}
 	if len(existing) > 0 {
@@ -192,7 +197,7 @@ func (c *Controller) startConversion() {
 			}
 			start(approved)
 		}, func() {
-			c.startAutoRenamed(p, cp, resolved, messages)
+			c.startAutoRenamed(src, caps, p, cp, resolved, messages)
 		})
 		return
 	}
@@ -201,22 +206,18 @@ func (c *Controller) startConversion() {
 
 // startAutoRenamed runs the export under a free "_N" name instead of
 // replacing the existing files, re-validating the new output paths.
-func (c *Controller) startAutoRenamed(p, cp model.Profile, resolved string, messages []string) {
-	mode, trim := c.trimExportMode, c.trimRequest()
-	renamed, ok := freeOutputBase(resolved, c.inputPath, func(base string) []string {
-		return exportTargetPaths(mode, trim, base)
-	})
+func (c *Controller) startAutoRenamed(src exportSource, caps model.Capabilities, p, cp model.Profile, resolved string, messages []string) {
+	renamed, ok := freeOutputBase(resolved, src.inputPath, src.targets)
 	if !ok {
 		c.showValidationErrors("Error: could not find a free output name next to "+resolved, "Output")
 		return
 	}
-	targets := exportTargetPaths(mode, trim, renamed)
-	result := validation.ValidateTargets(p, &c.media, c.caps, c.inputPath, targets)
+	result := validation.ValidateTargets(p, &src.media, caps, src.inputPath, src.targets(renamed))
 	if !result.Valid() {
 		c.showValidationErrors(strings.Join(issueMessages(result), "\n"), firstErrorTab(result.Errors))
 		return
 	}
-	job, err := c.buildTrimExportJob(cp, renamed, map[string]bool{})
+	job, err := buildTrimExportJob(src, cp, renamed, map[string]bool{})
 	if err != nil {
 		c.showRunError("Export planning failed", err.Error())
 		return
@@ -269,7 +270,7 @@ func (c *Controller) runJob(job *trimExportJob, messages []string) {
 	control := transcode.NewRunControl()
 	// The input stays selectable during a run; notifications must name the
 	// file this job is converting, not whatever is selected at the end.
-	runDone := c.beginRun(control, c.inputPath, runPhaseText(job.stages[0].Label, len(job.stages)))
+	runDone := c.beginRun(control, job.inputPath, runPhaseText(job.stages[0].Label, len(job.stages)))
 	runStarted := time.Now()
 	durationKnown := job.durationKnown()
 
