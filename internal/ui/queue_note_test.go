@@ -250,3 +250,33 @@ func TestQueueLogsSkippedFilesWhoseRowsAreGone(t *testing.T) {
 		})
 	}
 }
+
+// Only the input's whole path is taken out of a reason.
+func TestShortReason(t *testing.T) {
+	for reason, want := range map[string]string{
+		"input file does not exist: /v/movie":         "input file does not exist: the input",
+		`cannot access input file "/v/movie": denied`: `cannot access input file "the input": denied`,
+		"/v/movie: broken":                            "broken",
+		"cannot write /v/movie_test.mkv":              "cannot write /v/movie_test.mkv",
+		"cannot write /v/movie.mkv":                   "cannot write /v/movie.mkv",
+		"no directory /v/movie/out":                   "no directory /v/movie/out",
+		"cannot read /x/v/movie: denied":              "cannot read /x/v/movie: denied",
+		"exists: /v/movie 2.mkv":                      "exists: /v/movie 2.mkv",
+	} {
+		if got := shortReason(reason, "/v/movie"); got != want {
+			t.Errorf("shortReason(%q) = %q, want %q", reason, got, want)
+		}
+	}
+}
+
+func TestQueueBoundsAnFFmpegNote(t *testing.T) {
+	h := newRunHarness(t)
+	h.c.config.FFmpeg.FFmpegPath = writeScript(t, h.dir, "ffmpeg", `echo "Error: `+strings.Repeat("x", 500)+`" >&2; exit 1`)
+	h.c.runStages = (transcode.Runner{}).RunSequence
+	h.queue("a.mkv", "b.mkv")
+	h.start()
+	h.finish()
+	if n := len([]rune(h.item("a.mkv").Note)); n != 201 {
+		t.Errorf("note has %d runes", n)
+	}
+}

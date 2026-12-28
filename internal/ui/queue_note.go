@@ -151,8 +151,7 @@ func shortReason(reason, input string) string {
 	if !probed {
 		rest, probed = strings.CutPrefix(reason, probe+": ")
 	}
-	rest = strings.ReplaceAll(rest, input+": ", "")
-	rest = strings.ReplaceAll(rest, input, "the input")
+	rest = withoutPath(rest, input)
 	if probed {
 		var cause failureCause
 		for _, line := range strings.Split(rest, "\n") {
@@ -163,4 +162,18 @@ func shortReason(reason, input string) string {
 		}
 	}
 	return truncateReason(oneLine(rest))
+}
+
+// withoutPath drops "path: " and calls any other mention of path "the input".
+// Only the whole path counts, as other files' paths may start or end with it.
+func withoutPath(reason, path string) string {
+	// Where a path can start and end in a message.
+	whole := regexp.MustCompile(`(?m)(^|[ "'(])` + regexp.QuoteMeta(path) + `(: |$|["':)]|\.$)`)
+	return whole.ReplaceAllStringFunc(reason, func(found string) string {
+		match := whole.FindStringSubmatch(found)
+		if match[2] == ": " {
+			return match[1]
+		}
+		return match[1] + "the input" + match[2]
+	})
 }
