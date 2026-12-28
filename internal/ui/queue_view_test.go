@@ -792,3 +792,66 @@ func TestQueueVideoFormFollowsTheUsersChoice(t *testing.T) {
 		t.Fatal("without a queue the form follows the input")
 	}
 }
+
+func TestOpenQueueTooltipFollowsItsRow(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	c.window.SetContent(c.withTooltips(c.queuePanel))
+	c.window.Resize(fyne.NewSize(800, 600))
+	drop(c, files(t, dir, "a.mkv", "b.mkv")...)
+	row := c.queueRowViews[0]
+	c.tips.show(row.pick, row.pick.tip())
+
+	c.queue.SetNote(row.id, "Will fail: no video")
+	c.refresh()
+	if !c.tips.bubble.Visible() || !strings.Contains(c.tips.label.Text, "Will fail: no video") {
+		t.Fatalf("tooltip = %q", c.tips.label.Text)
+	}
+
+	// Another row's change leaves the open tooltip alone.
+	shown := c.tips.label.Text
+	c.queue.SetNote(c.queueRowViews[1].id, "Will fail: other")
+	c.refresh()
+	if c.tips.label.Text != shown {
+		t.Fatalf("tooltip = %q", c.tips.label.Text)
+	}
+
+	// A hidden bubble stays hidden.
+	c.tips.cancel()
+	c.queue.SetNote(row.id, "again")
+	c.refresh()
+	if c.tips.bubble.Visible() {
+		t.Fatal("a change must not open a tooltip")
+	}
+}
+
+func TestRunningRowTooltipLeavesOutThePercent(t *testing.T) {
+	c, dir, _ := queueTestController(t)
+	c.window.SetContent(c.withTooltips(c.queuePanel))
+	c.window.Resize(fyne.NewSize(800, 600))
+	drop(c, files(t, dir, "a.mkv", "b.mkv")...)
+	row := c.queueRowViews[0]
+	c.tips.show(row.pick, row.pick.tip())
+	started, release := make(chan struct{}), make(chan struct{})
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		c.queue.Run(nil, queue.Options{}, func(*transcode.RunControl, queue.Item) ([]string, error) {
+			started <- struct{}{}
+			<-release
+			return nil, nil
+		}, nil)
+	}()
+	<-started
+	c.queueRunning = true
+	c.setQueuePercent(34)
+
+	if row.status.Text != "Converting 34%" {
+		t.Errorf("status = %q", row.status.Text)
+	}
+	if got := c.tips.label.Text; !strings.HasSuffix(got, "Converting") {
+		t.Errorf("tooltip = %q", got)
+	}
+	close(release)
+	<-started
+	<-finished
+}

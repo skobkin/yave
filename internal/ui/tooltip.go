@@ -29,6 +29,7 @@ type tooltipLayer struct {
 	layer  *fyne.Container
 	bubble *fyne.Container
 	label  *widget.Label
+	anchor fyne.CanvasObject // what the bubble was last shown for
 
 	timer *time.Timer
 	seq   uint64 // retires timers that fire after a cancel
@@ -100,6 +101,7 @@ func (l *tooltipLayer) show(anchor fyne.CanvasObject, text string) {
 	if c == nil {
 		return
 	}
+	l.anchor = anchor
 	l.label.SetText(text)
 	size := l.bubble.MinSize()
 	l.bubble.Resize(size)
@@ -117,6 +119,13 @@ func (l *tooltipLayer) show(anchor fyne.CanvasObject, text string) {
 		repaint = c.Refresh
 	}
 	repaint(l.bubble)
+}
+
+// update rewrites the bubble with text(), if it is open for anchor.
+func (l *tooltipLayer) update(anchor fyne.CanvasObject, text func() string) {
+	if !l.bubble.Hidden && l.anchor == anchor {
+		l.show(anchor, text())
+	}
 }
 
 // tooltipPlacement positions a bubble below its anchor, left-aligned with

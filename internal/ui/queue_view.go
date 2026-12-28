@@ -169,7 +169,15 @@ func (c *Controller) updateQueueRow(row *queueRow, item queue.Item) {
 		row.status.Importance = tone
 		row.status.SetText(status)
 		row.status.Refresh()
-		row.tip = item.Input + "\n" + status
+		// The tooltip leaves the percent out: an open one would be rewritten
+		// on every step of the progress.
+		if item.Status == queue.StatusRunning {
+			status = queueStatusText(item, -1)
+		}
+		if tip := item.Input + "\n" + status; tip != row.tip {
+			row.tip = tip
+			c.tips.update(row.pick, row.pick.tip)
+		}
 	}
 
 	running := item.Status == queue.StatusRunning
