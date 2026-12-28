@@ -2,8 +2,10 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"git.skobk.in/skobkin/yave/internal/model"
+	"git.skobk.in/skobkin/yave/internal/queue"
 	"git.skobk.in/skobkin/yave/internal/templates"
 	"git.skobk.in/skobkin/yave/internal/transcode"
 	"git.skobk.in/skobkin/yave/internal/validation"
@@ -205,6 +208,7 @@ func (c *Controller) startConversion() {
 			c.showRunError("Export planning failed", err.Error())
 			return
 		}
+		c.keepQueuedInputs(job)
 		c.outputPath = resolved
 		c.runJob(job, messages)
 	}
@@ -221,6 +225,34 @@ func (c *Controller) startConversion() {
 		return
 	}
 	start(map[string]bool{})
+}
+
+// keepQueuedInputs withdraws job's overwrite approval of a file that is in the
+// queue by the time it would be replaced: files can be queued while the
+// question is open and while the conversion runs. The publication then fails
+// and the file stays. It reads only the queue, which is safe on the run
+// goroutine.
+func (c *Controller) keepQueuedInputs(job *trimExportJob) {
+	for i := range job.stages {
+		publish, path := job.stages[i].Publish, job.stages[i].OutputPath
+		if publish == nil || !job.approved[path] {
+			continue
+		}
+		job.stages[i].Publish = func() error {
+			if !newQueuePaths(c.queue.Items(), nil).taken(path, queue.Item{}) {
+				return publish()
+			}
+			delete(job.approved, path)
+			err := publish()
+			if !errors.Is(err, os.ErrExist) {
+				return err
+			}
+			return &noteError{
+				filepath.Base(path) + " is in the queue and was kept",
+				fmt.Errorf("publish %s: it is in the queue and was kept: %w", path, os.ErrExist),
+			}
+		}
+	}
 }
 
 // startAutoRenamed runs the export under a free "_N" name instead of

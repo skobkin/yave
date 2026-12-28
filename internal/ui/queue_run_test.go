@@ -439,6 +439,47 @@ func TestQueueNeverReplacesAQueuedInput(t *testing.T) {
 	})
 }
 
+// A single conversion may already run, or wait for its overwrite answer, when
+// the file it is about to replace is queued.
+func TestSingleConversionKeepsAQueuedFile(t *testing.T) {
+	for _, when := range []string{"before the answer", "during the conversion", "never"} {
+		t.Run(when, func(t *testing.T) {
+			h := newRunHarness(t)
+			writeFile(t, h.path("a_test.mkv"), "old")
+			h.queue("a.mkv")
+			h.c.media, h.c.inspecting = videoMedia(), false
+			g := newGate()
+			h.encode = gatedEncode(g, "a.mkv")
+			add := func() {
+				writeFile(t, h.path("b.mkv"), "x")
+				h.c.openInputs([]string{h.path("a_test.mkv"), h.path("b.mkv")}, false)
+			}
+
+			h.c.startConversion()
+			answer := overlayButton(t, h.c.window, "Overwrite")
+			if when == "before the answer" {
+				add()
+			}
+			fynetest.Tap(answer)
+			<-g.reached
+			if when == "during the conversion" {
+				add()
+			}
+			g.release <- struct{}{}
+			h.finish()
+
+			if when == "never" {
+				h.wantFile("a_test.mkv", "new a.mkv")
+				return
+			}
+			h.wantFile("a_test.mkv", "old")
+			if want := "a_test.mkv is in the queue and was kept"; !strings.Contains(h.c.status.Text, want) {
+				t.Errorf("status = %q, want %q", h.c.status.Text, want)
+			}
+		})
+	}
+}
+
 // c's output appears after the check and the answer, while b is encoded.
 func TestQueueOutputsAppearingAfterTheAnswer(t *testing.T) {
 	tests := []struct {
