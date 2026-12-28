@@ -31,6 +31,10 @@ func TestFailureCause(t *testing.T) {
 		"nodir":           "Error opening output /nonexistent/x.mkv: No such file or directory",
 		"vaapi":           "No VA display found for device /dev/dri/renderD999.",
 		"nvenc":           "Cannot load libcuda.so.1",
+		// A damaged source: the decoder complains first, but goes on.
+		"damaged-source": "x264 [error]: high profile doesn't support 4:4:4",
+		// The input is failed/Unknown.mkv, which no error word may match.
+		"path-echo": "x264 [error]: high profile doesn't support 4:4:4",
 	} {
 		t.Run(name, func(t *testing.T) {
 			var cause failureCause
@@ -42,6 +46,15 @@ func TestFailureCause(t *testing.T) {
 			}
 		})
 	}
+	t.Run("indented lines describe the streams", func(t *testing.T) {
+		var cause failureCause
+		for _, line := range []string{"    title           : an error", "Unknown encoder 'x'"} {
+			cause.add(line)
+		}
+		if got := cause.String(); got != "Unknown encoder 'x'" {
+			t.Errorf("cause = %q", got)
+		}
+	})
 	t.Run("nothing looks like an error", func(t *testing.T) {
 		var cause failureCause
 		for _, line := range []string{"  Duration: 1", "something odd", "[libx264 @ 0x1] kb/s:271.22", "frame=    0 fps=0.0", "Conversion failed!", ""} {

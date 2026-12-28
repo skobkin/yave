@@ -1,0 +1,32 @@
+Input #0, matroska,webm, from 'dmg444.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:02.00, start: 0.000000, bitrate: 258 kb/s
+  Stream #0:0: Video: h264 (High 4:4:4 Predictive), yuv444p(tv, progressive), 320x240 [SAR 1:1 DAR 4:3], 25 fps, 25 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 libx264
+      DURATION        : 00:00:02.000000000
+[vost#0:0/libx264 @ 0x55e26e3383c0] Discarding stream metadata 'DURATION' because the stream is being re-encoded. Use '-keep_metadata DURATION' to keep it.
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> h264 (libx264))
+Press [q] to stop, [?] for help
+[h264 @ 0x55e26e406bc0] error while decoding MB 12 2, bytestream -14
+[h264 @ 0x55e26e406bc0] concealing 297 DC, 297 AC, 297 MV errors in P frame
+x264 [error]: high profile doesn't support 4:4:4
+[libx264 @ 0x55e26e30e980] Error setting profile high.
+[libx264 @ 0x55e26e30e980] Possible profiles: baseline main high high10 high422 high444
+[vost#0:0/libx264 @ 0x55e26e3383c0] [enc:libx264 @ 0x55e26e338640] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.
+[vf#0:0 @ 0x55e26e3127c0] Error sending frames to consumers: Invalid argument
+[vf#0:0 @ 0x55e26e3127c0] Task finished with error: Invalid argument
+[vf#0:0 @ 0x55e26e3127c0] Terminating thread with error: Invalid argument
+[vost#0:0/libx264 @ 0x55e26e3383c0] [enc:libx264 @ 0x55e26e338640] Could not open encoder before EOF
+[vost#0:0/libx264 @ 0x55e26e3383c0] Task finished with error: Invalid argument
+[vost#0:0/libx264 @ 0x55e26e3383c0] Terminating thread with error: Invalid argument
+[h264 @ 0x55e26e331e80] concealing 113 DC, 113 AC, 113 MV errors in B frame
+[h264 @ 0x55e26e3d7100] concealing 226 DC, 226 AC, 226 MV errors in B frame
+[h264 @ 0x55e26e353c00] Reference 4 >= 4
+[h264 @ 0x55e26e353c00] error while decoding MB 6 1, bytestream 1881
+[h264 @ 0x55e26e353c00] concealing 300 DC, 300 AC, 300 MV errors in P frame
+[out#0/matroska @ 0x55e26e3dd340] Nothing was written into output file, because at least one of its streams received no packets.
+frame=    0 fps=0.0 q=0.0 Lsize=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00
+Conversion failed!

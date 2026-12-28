@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -20,37 +21,124 @@ func (e *noteError) Error() string { return e.note }
 func (e *noteError) Unwrap() error { return e.full }
 
 var (
-	// "[libx264 @ 0x55…] " and the like name a part of FFmpeg, not the fault.
-	ffmpegTags = regexp.MustCompile(`^(\[[^\]]* @ [^\]]*\] *)+`)
+	// "[libx264 @ 0x55…] " and the like, ahead of a message, name the part of
+	// FFmpeg that says it.
+	ffmpegTags    = regexp.MustCompile(`^(\[[^\]]* @ [^\]]*\] *)+`)
+	ffmpegTagName = regexp.MustCompile(`\[([^\]@]*) @ `)
 	// What FFmpeg prints after any failure, and its closing statistics.
 	ffmpegTrailer = regexp.MustCompile(`^(frame=|Conversion failed!|Nothing was written into output file|Task finished with error|Terminating thread|frame [IPB]:|kb/s:|Qavg:)`)
-	// Printed by successful runs too.
-	ffmpegNoise = regexp.MustCompile(`^Could not find codec parameters`)
-	ffmpegError = regexp.MustCompile(`(?i)error|invalid|fail|unable|cannot|could not|not divisible|not found|doesn't support|not (currently )?supported|unsupported|are supported|no such|no space|no va display|permission denied|unknown`)
+	// Printed by successful runs too, or a heading that only echoes a path.
+	ffmpegNoise = regexp.MustCompile(`^(Could not find codec parameters|(Input|Output) #)`)
+	// Says which file, not why.
+	ffmpegSummary = regexp.MustCompile(`^Error opening (input|output) files?\b`)
+	ffmpegError   = regexp.MustCompile(`(?i)error|invalid|fail|unable|cannot|could not|not divisible|not found|doesn't support|not (currently )?supported|unsupported|are supported|no such|no space|no va display|permission denied|unknown`)
+
+	// The input's format and codecs, which name its demuxer and decoders.
+	ffmpegInputFormat = regexp.MustCompile(`^Input #\d+, (.+?), from '`)
+	ffmpegInputCodec  = regexp.MustCompile(`^\s+Stream #\d+:\d+.*?: (?:Video|Audio|Subtitle): (\w+)`)
+	// "(av1 (libdav1d) -> ": the decoder, where it is not the native one.
+	ffmpegDecoder = regexp.MustCompile(`-> #\d+:\d+ \(\w+ \((\w+)\) -> `)
 )
 
 // failureCause picks the line that says why from FFmpeg's error output, fed to
-// it line by line: the first that reads like an error, else the last.
-type failureCause struct{ first, last string }
+// it line by line. A damaged source makes its demuxer and decoders complain
+// without stopping anything, so their errors count only when nothing else
+// does; then come the lines that just name a file, then the last line.
+type failureCause struct {
+	// The first error of each kind of speaker, in order.
+	errors        []ffmpegLine
+	summary, last string
+	inInput       bool
+	source        map[string]bool // names of the input's demuxer and decoders
+}
+
+type ffmpegLine struct{ tags, message string }
+
+// maxSpeakers bounds what a long run's output can make failureCause keep.
+const maxSpeakers = 64
 
 func (c *failureCause) add(line string) {
+	c.learnSource(line)
 	// Indented lines describe the streams.
 	if strings.HasPrefix(line, " ") {
 		return
 	}
-	line = strings.TrimSpace(ffmpegTags.ReplaceAllString(strings.TrimSpace(line), ""))
-	if line == "" || ffmpegTrailer.MatchString(line) || ffmpegNoise.MatchString(line) {
+	line = strings.TrimSpace(line)
+	prefix := ffmpegTags.FindString(line)
+	message := strings.TrimSpace(line[len(prefix):])
+	if message == "" || ffmpegTrailer.MatchString(message) || ffmpegNoise.MatchString(message) {
 		return
 	}
-	c.last = line
-	if c.first == "" && ffmpegError.MatchString(line) {
-		c.first = line
+	c.last = message
+	if !ffmpegError.MatchString(message) {
+		return
+	}
+	if ffmpegSummary.MatchString(message) {
+		if c.summary == "" {
+			c.summary = message
+		}
+		return
+	}
+	var names []string
+	for _, match := range ffmpegTagName.FindAllStringSubmatch(prefix, -1) {
+		names = append(names, match[1])
+	}
+	tags := strings.Join(names, " ")
+	seen := slices.ContainsFunc(c.errors, func(e ffmpegLine) bool { return e.tags == tags })
+	if !seen && len(c.errors) < maxSpeakers {
+		c.errors = append(c.errors, ffmpegLine{tags, message})
 	}
 }
 
-func (c failureCause) String() string {
-	if c.first != "" {
-		return c.first
+func (c *failureCause) learnSource(line string) {
+	name := func(n string) {
+		if c.source == nil {
+			c.source = map[string]bool{}
+		}
+		c.source[n] = true
+	}
+	switch {
+	case strings.HasPrefix(line, "Input #"):
+		c.inInput = true
+		if match := ffmpegInputFormat.FindStringSubmatch(line); match != nil {
+			name(match[1])
+		}
+	case strings.HasPrefix(line, "Output #"), strings.HasPrefix(line, "Stream mapping:"):
+		c.inInput = false
+	}
+	if match := ffmpegInputCodec.FindStringSubmatch(line); c.inInput && match != nil {
+		name(match[1])
+	}
+	if match := ffmpegDecoder.FindStringSubmatch(line); match != nil && match[1] != "native" {
+		name(match[1])
+	}
+}
+
+// fromSource reports whether a line was said by what reads the input. This is
+// judged at the end: FFmpeg complains about a file before describing it.
+func (c *failureCause) fromSource(tags string) bool {
+	return slices.ContainsFunc(strings.Fields(tags), func(tag string) bool {
+		for _, prefix := range []string{"in#", "vist#", "aist#", "sist#", "dec:"} {
+			if strings.HasPrefix(tag, prefix) {
+				return true
+			}
+		}
+		// "NULL" is the parser ahead of a decoder.
+		return tag == "NULL" || c.source[tag]
+	})
+}
+
+func (c *failureCause) String() string {
+	for _, e := range c.errors {
+		if !c.fromSource(e.tags) {
+			return e.message
+		}
+	}
+	switch {
+	case len(c.errors) > 0:
+		return c.errors[0].message
+	case c.summary != "":
+		return c.summary
 	}
 	return c.last
 }
