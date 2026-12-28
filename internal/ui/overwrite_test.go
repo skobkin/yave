@@ -69,7 +69,8 @@ func TestFreeOutputBaseNeverPicksTheInput(t *testing.T) {
 
 // Fyne delivers file drops while a dialog is open. The answer to the
 // overwrite dialog belongs to the file it was asked about, not to the one
-// selected by the time of the click.
+// selected by the time of the click. Nothing else that changes behind the
+// dialog applies either: media, executable, profile, trim mode, capabilities.
 func TestFileDroppedBehindTheOverwriteDialogIsNotConverted(t *testing.T) {
 	ranges := []model.TimeRange{
 		{Start: 0, End: 5 * time.Second},
@@ -120,6 +121,7 @@ func TestFileDroppedBehindTheOverwriteDialogIsNotConverted(t *testing.T) {
 			c.audioMode.Selected = model.AudioCopy
 			c.subtitles.Selected = model.SubtitleNone
 			c.media.VideoStreams = []model.VideoStream{{Codec: "h264", Width: 1280, Height: 720}}
+			c.media.AudioStreams = []model.AudioStream{{Codec: "aac"}}
 			c.caps.Encoders = map[string]model.Encoder{"libx264": {Name: "libx264", Media: ffmpeg.MediaVideo}}
 			confirmed := c.inputPath
 			dropped := filepath.Join(dir, "dropped.mkv")
@@ -131,19 +133,37 @@ func TestFileDroppedBehindTheOverwriteDialogIsNotConverted(t *testing.T) {
 			for _, name := range tt.existing {
 				writeFile(t, filepath.Join(dir, name), "old")
 			}
-			var runs [][]string
+			// What the question is about, planned before anything changes.
+			planned, err := c.planExport(exportRequest{
+				profile:     c.commandProfile(),
+				baseOutput:  filepath.Join(dir, "export-input_test.mkv"),
+				stagingDir:  previewStagingName,
+				ffprobePath: c.config.FFmpeg.FFprobePath,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var runs []transcode.Stage
 			fakeRunStages(c, func(_ int, stage transcode.Stage) error {
-				runs = append(runs, stage.Plan.Args)
+				runs = append(runs, stage)
 				writeFile(t, stage.Plan.OutputPath, "new")
 				return nil
 			})
 
 			c.startConversion()
 			answer := overlayButton(t, c.window, tt.button)
-			media := c.media
 			c.handleDrop([]fyne.URI{storage.NewFileURI(dropped)})
-			// The dropped file's inspection may finish before the answer.
-			c.media, c.inspecting = media, false
+			// The dropped file's inspection may finish before the answer,
+			// and the settings and controls may change too.
+			c.inspecting = false
+			c.media = model.MediaInfo{
+				Duration:     90 * time.Second,
+				VideoStreams: []model.VideoStream{{Codec: "h264", Width: 640, Height: 360}},
+			}
+			c.config.FFmpeg.FFmpegPath = "/elsewhere/ffmpeg"
+			c.crf.SetValue(c.crf.Value() + 5)
+			c.trimExportMode = model.TrimExportJoin
+			c.caps = model.Capabilities{}
 			fynetest.Tap(answer)
 			if c.runControl == nil {
 				t.Fatalf("no run started; status %q, log %q", c.status.Text, c.log.Text)
@@ -158,9 +178,19 @@ func TestFileDroppedBehindTheOverwriteDialogIsNotConverted(t *testing.T) {
 			if len(runs) != len(tt.want) {
 				t.Fatalf("stages = %d, want %d", len(runs), len(tt.want))
 			}
-			for _, args := range runs {
-				if !slices.Contains(args, confirmed) || slices.Contains(args, dropped) {
-					t.Errorf("args = %v, want input %q", args, confirmed)
+			for i, stage := range runs {
+				want := planned.stages[i].stage
+				if stage.Plan.Executable != "/usr/bin/ffmpeg" {
+					t.Errorf("stage %d executable = %q", i, stage.Plan.Executable)
+				}
+				if got, args := stagedArgs(stage.Plan.Args), stagedArgs(want.Plan.Args); !slices.Equal(got, args) {
+					t.Errorf("stage %d args = %v, want %v", i, got, args)
+				}
+				if !slices.Contains(stage.Plan.Args, confirmed) {
+					t.Errorf("stage %d args = %v, want input %q", i, stage.Plan.Args, confirmed)
+				}
+				if stage.Duration != want.Duration {
+					t.Errorf("stage %d duration = %v, want %v", i, stage.Duration, want.Duration)
 				}
 			}
 			for _, name := range tt.want {
@@ -173,4 +203,12 @@ func TestFileDroppedBehindTheOverwriteDialogIsNotConverted(t *testing.T) {
 			}
 		})
 	}
+}
+
+// stagedArgs drops the random staging directory from a command's output
+// path, its last argument.
+func stagedArgs(args []string) []string {
+	out := slices.Clone(args)
+	out[len(out)-1] = filepath.Base(out[len(out)-1])
+	return out
 }
