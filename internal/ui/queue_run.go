@@ -571,7 +571,11 @@ func (r *queueRun) convert(control *transcode.RunControl, item queue.Item) ([]st
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		note := "FFmpeg failed, see the log"
-		if why := cause.String(); why != "" {
+		if !exit.Exited() {
+			// Killed or crashed: it had no chance to say why, and its last
+			// line is whatever it happened to print before.
+			note = "FFmpeg crashed or was killed (" + exit.String() + ")"
+		} else if why := cause.String(); why != "" {
 			note = truncateReason(why)
 			err = fmt.Errorf("%w: %s", err, why)
 		}

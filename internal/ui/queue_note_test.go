@@ -179,6 +179,21 @@ func TestQueueNotesLeadWithTheCause(t *testing.T) {
 			t.Errorf("log = %q", h.c.log.Text)
 		}
 	})
+	t.Run("ffmpeg that was killed", func(t *testing.T) {
+		h := newRunHarness(t)
+		h.c.config.FFmpeg.FFmpegPath = writeScript(t, h.dir, "ffmpeg", `echo '[libx264 @ 0x1] 264 - core 165' >&2; kill -9 $$`)
+		h.c.runStages = (transcode.Runner{}).RunSequence
+		h.queue("a.mkv", "b.mkv")
+		h.start()
+		h.finish()
+		h.wantStatuses("failed failed")
+		if note := h.item("a.mkv").Note; note != "FFmpeg crashed or was killed (signal: killed)" {
+			t.Errorf("note = %q", note)
+		}
+		if !strings.Contains(h.c.log.Text, "Failed: conversion: FFmpeg failed: signal: killed\n") {
+			t.Errorf("log = %q", h.c.log.Text)
+		}
+	})
 	t.Run("ffmpeg that says nothing", func(t *testing.T) {
 		h := newRunHarness(t)
 		h.c.config.FFmpeg.FFmpegPath = writeScript(t, h.dir, "ffmpeg", `exit 1`)
