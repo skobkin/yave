@@ -25,8 +25,9 @@ var (
 	// FFmpeg that says it.
 	ffmpegTags    = regexp.MustCompile(`^(\[[^\]]* @ [^\]]*\] *)+`)
 	ffmpegTagName = regexp.MustCompile(`\[([^\]@]*) @ `)
-	// What FFmpeg prints after any failure, and its closing statistics.
-	ffmpegTrailer = regexp.MustCompile(`^(frame=|Conversion failed!|Nothing was written into output file|Task finished with error|Terminating thread|frame [IPB]:|kb/s:|Qavg:|video:\d+KiB )`)
+	// What FFmpeg prints after any failure, and its closing statistics, whose
+	// sizes are in kB before FFmpeg 7.
+	ffmpegTrailer = regexp.MustCompile(`^(frame=|Conversion failed!|Nothing was written into output file|Task finished with error|Terminating thread|frame [IPB]:|kb/s:|Qavg:|video:\d+(KiB|kB) )`)
 	// A warning, printed by successful runs too, or a heading that only echoes
 	// a path.
 	ffmpegNoise = regexp.MustCompile(`^(Could not find codec parameters|(Input|Output) #|Svt\[warn\])`)

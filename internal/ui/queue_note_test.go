@@ -84,6 +84,13 @@ func TestFailureCause(t *testing.T) {
 			},
 			"invalid block size",
 		},
+		"an older FFmpeg's closing statistics": {
+			[]string{
+				input, "  Stream #0:0: Video: h264 (High)", "[h264 @ 0x1] Invalid NAL unit size",
+				"video:0kB audio:0kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: unknown",
+			},
+			"Invalid NAL unit size",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var cause failureCause
