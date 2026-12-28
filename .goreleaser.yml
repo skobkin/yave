@@ -38,11 +38,11 @@ changelog:
   sort: asc
   filters:
     exclude:
-      - '^build(\([^)]*\))!?:'
-      - '^docs(\([^)]*\))!?:'
-      - '^refactor(\([^)]*\))!?:'
-      - '^style(\([^)]*\))!?:'
-      - '^test(\([^)]*\))!?:'
+      - '^build(\([^)]*\))?!?:'
+      - '^docs(\([^)]*\))?!?:'
+      - '^refactor(\([^)]*\))?!?:'
+      - '^style(\([^)]*\))?!?:'
+      - '^test(\([^)]*\))?!?:'
   # Entries are assigned to groups in array order — the breaking group comes
   # first so feat!/fix! never fall through to Features/Fixes — while `order`
   # controls only the render order. Regexps are matched against the bare
