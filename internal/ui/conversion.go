@@ -96,6 +96,7 @@ func (c *Controller) refresh() {
 	c.updateStreamIncludeControls()
 	c.updateDefaultMarker()
 	c.updateProfileDirtyMarker()
+	c.syncQueueRun()
 	c.updateQueuePanel(queued)
 	var startReason string
 	if inQueue {
@@ -366,6 +367,13 @@ func (c *Controller) beginRun(control conversionControl, input, status string) c
 // endRun returns the UI from the running state and shows the complete log.
 // The caller reports the result and refreshes afterwards.
 func (c *Controller) endRun(finalLog string) {
+	c.stopRun()
+	c.setLogText(finalLog)
+}
+
+// stopRun is endRun for a run that may have logged nothing, and leaves the
+// log view alone.
+func (c *Controller) stopRun() {
 	c.stopCancelTimer()
 	c.runControl = nil
 	c.activeRunLog = nil
@@ -373,20 +381,32 @@ func (c *Controller) endRun(finalLog string) {
 	c.cancelSince = time.Time{}
 	c.cancel.SetText("Cancel")
 	c.cancel.Disable()
-	c.setLogText(finalLog)
 }
 
 // beginRunLog opens the log of a new run. A log file that cannot be
 // written is reported in the log itself, which then lives in memory only.
 func (c *Controller) beginRunLog() *runLog {
+	runLog, err := newLastRunLog()
+	c.adoptRunLog(runLog, err)
+	return runLog
+}
+
+// newLastRunLog is the part of beginRunLog that touches no widget.
+func newLastRunLog() (*runLog, error) {
 	runLog, err := openLastRunLog()
-	c.activeRunLog = runLog
 	if err != nil {
 		runLog.AppendLine("Warning: complete conversion log is unavailable: " + err.Error())
-	} else {
+	}
+	return runLog, err
+}
+
+// adoptRunLog makes runLog the run's log in the window; openErr is what
+// newLastRunLog returned.
+func (c *Controller) adoptRunLog(runLog *runLog, openErr error) {
+	c.activeRunLog = runLog
+	if openErr == nil {
 		c.openLog.Enable()
 	}
-	return runLog
 }
 
 // writeJobLogHeader writes a job's commands, plan warnings, and messages,

@@ -78,7 +78,12 @@ func (c *Controller) notifyRun(err error, elapsed time.Duration, outputs []strin
 		input = c.inputPath
 	}
 	kind, summary, body := runNotification(err, input, elapsed, outputs, published, total)
-	if !notificationEnabled(c.config.Notifications, kind) {
+	c.sendNotification(kind, summary, body)
+}
+
+// sendNotification sends one notification when its kind is enabled.
+func (c *Controller) sendNotification(kind notificationKind, summary, body string) {
+	if c.notifier == nil || !notificationEnabled(c.config.Notifications, kind) {
 		return
 	}
 	notifier := c.notifier

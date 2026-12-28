@@ -327,16 +327,20 @@ func TestQueueingDuringASingleRun(t *testing.T) {
 func TestQueueModeNeverStartsASingleConversion(t *testing.T) {
 	c, dir, _ := queueTestController(t)
 	drop(c, files(t, dir, "a.mkv", "b.mkv")...)
-	called := false
-	c.runStages = func(*transcode.RunControl, []transcode.Stage, transcode.Callbacks) error {
-		called = true
-		return nil
+	started := make(chan struct{})
+	c.probe = func(ctx context.Context, _, _ string) (model.MediaInfo, error) {
+		started <- struct{}{}
+		<-ctx.Done()
+		return model.MediaInfo{}, ctx.Err()
 	}
 	c.inspecting = false
 	c.startConversion()
-	if c.runControl != nil || called || c.window.Canvas().Overlays().Top() != nil {
+	<-started
+	if !c.queueRunning || c.runInput != "" {
 		t.Fatal("queue mode must not take the single-file path")
 	}
+	c.cancelConversion()
+	<-c.runDone
 }
 
 // trimReady gives the current input an inspected duration.

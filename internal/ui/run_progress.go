@@ -93,6 +93,9 @@ func progressTitle(percent int, inputName, base string) string {
 // runName is how the title and tray tooltip call the run in progress: the
 // file being converted, not the one selected meanwhile.
 func (c *Controller) runName() string {
+	if c.queueTitle != "" {
+		return c.queueTitle
+	}
 	if c.runInput == "" {
 		return ""
 	}
@@ -184,16 +187,10 @@ func outputSizes(outputs []string) []int64 {
 // showRunActions reveals the Open folder / Play buttons for the outputs of
 // a successful run, and a per-file list when there are several.
 func (c *Controller) showRunActions(outputs []string) {
-	c.lastOutputs = outputs
-	if len(outputs) == 0 {
-		c.hideRunActions()
+	c.showOutputButtons(outputs)
+	if len(outputs) == 0 || c.openFolder == nil {
 		return
 	}
-	if c.openFolder == nil {
-		return
-	}
-	c.openFolder.Show()
-	c.playOutput.Show()
 	if len(outputs) > 1 {
 		names := make([]string, len(outputs))
 		for i, path := range outputs {
@@ -204,6 +201,18 @@ func (c *Controller) showRunActions(outputs []string) {
 	} else {
 		c.runResult.Hide()
 	}
+}
+
+// showOutputButtons reveals Open folder and Play for outputs without listing
+// them: a queue names them in its rows.
+func (c *Controller) showOutputButtons(outputs []string) {
+	c.hideRunActions()
+	c.lastOutputs = outputs
+	if len(outputs) == 0 || c.openFolder == nil {
+		return
+	}
+	c.openFolder.Show()
+	c.playOutput.Show()
 }
 
 // hideRunActions hides the post-run buttons and file list.

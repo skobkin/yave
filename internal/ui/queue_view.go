@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -310,6 +311,12 @@ func (c *Controller) skipQueueItem(id queue.ID) {
 }
 
 func (c *Controller) removeQueueItem(id queue.ID) {
+	// The run's summary counts skipped files, also once their row is gone.
+	if r := c.activeQueueRun; r != nil && !r.skippedBefore[id] && slices.ContainsFunc(c.queue.Items(), func(item queue.Item) bool {
+		return item.ID == id && item.Status == queue.StatusSkipped
+	}) {
+		r.removedSkipped++
+	}
 	c.queue.Remove(id)
 	c.refresh()
 }
@@ -321,6 +328,3 @@ func (c *Controller) clearQueue() {
 	c.queue.Clear()
 	c.refresh()
 }
-
-// startQueue runs the queued files. It does nothing yet: running follows.
-func (c *Controller) startQueue() {}

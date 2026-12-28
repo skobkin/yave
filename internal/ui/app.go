@@ -40,6 +40,17 @@ type Controller struct {
 	// tells a run over the queue from a single conversion.
 	queue        queue.Queue
 	queueRunning bool
+	// activeQueueRun is the queue run in progress and queueDialog the
+	// question it has open (see queue_run.go). queueTitle names the running
+	// file in the window title.
+	activeQueueRun *queueRun
+	queueDialog    dialog.Dialog
+	queueTitle     string
+	// queueOutputs is what queue runs wrote since the queue was started. It
+	// belongs to the run goroutine while a run goes.
+	queueOutputs []publishedOutput
+	// probe inspects queued files; nil means ffprobe.Inspect.
+	probe probeFunc
 	// runDone closes when the run goroutine has fully unwound —
 	// including staging-directory cleanup — so quitting mid-export can
 	// await it instead of leaking yave-export-* intermediates: the
@@ -598,6 +609,8 @@ func (c *Controller) quitApplication() {
 		control.Terminate()
 	}
 	c.runControl = nil
+	c.queueRunning, c.activeQueueRun = false, nil
+	c.hideQueueDialog()
 	c.stopCancelTimer()
 	c.cancelTrimWork()
 	if c.activeRunLog != nil {

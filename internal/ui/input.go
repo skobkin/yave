@@ -78,6 +78,10 @@ func (c *Controller) openInputs(paths []string, onlyMedia bool) {
 	case !queued && len(usable) == 1:
 		c.setInput(usable[0])
 	default:
+		if !queued {
+			// A new queue: what an earlier one wrote is ordinary files now.
+			c.queueOutputs = nil
+		}
 		added := c.queue.Add(usable...)
 		for _, path := range usable {
 			abs := absolutePath(path)
@@ -146,14 +150,19 @@ func skippedNotice(skipped []skippedInput) string {
 			lines = append(lines, fmt.Sprintf("…and %d more", len(skipped)-i))
 			break
 		}
-		name := []rune(oneLine(filepath.Base(s.path)))
-		if len(name) > noticeMaxNameLen {
-			head := noticeMaxNameLen / 2
-			name = slices.Concat(name[:head], []rune("…"), name[len(name)-head:])
-		}
-		lines = append(lines, string(name)+" — "+s.reason)
+		lines = append(lines, shortName(s.path)+" — "+s.reason)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// shortName is path's file name cut in the middle to noticeMaxNameLen.
+func shortName(path string) string {
+	name := []rune(oneLine(filepath.Base(path)))
+	if len(name) > noticeMaxNameLen {
+		head := noticeMaxNameLen / 2
+		name = slices.Concat(name[:head], []rune("…"), name[len(name)-head:])
+	}
+	return string(name)
 }
 
 // oneLine folds line breaks, which file names and error texts may hold.
