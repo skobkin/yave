@@ -2,6 +2,7 @@ package ffprobe
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -225,6 +226,47 @@ func TestInspectRunsExpectedCommand(t *testing.T) {
 
 func shellQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
+}
+
+// A wrapper probe that exits while a descendant still holds its output pipes
+// must yield its complete JSON.
+func TestInspectToleratesDescendantHeldPipes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell fake executable")
+	}
+	script, target := spawnHeldPipeProbe(t, t.TempDir())
+	shortenProbeWaitDelay(t)
+
+	started := time.Now()
+	info, err := Inspect(context.Background(), script, target)
+	if elapsed := time.Since(started); err != nil || elapsed > 5*time.Second {
+		t.Fatalf("Inspect = %v after %s", err, elapsed)
+	}
+	if len(info.VideoStreams) != 1 || info.VideoStreams[0].Codec != "hevc" {
+		t.Fatalf("info from wrapper probe: %#v", info)
+	}
+}
+
+// Canceling a file queue relies on this: its check probes every file.
+func TestInspectCancelBoundsHeldPipes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell fake executable")
+	}
+	dir := t.TempDir()
+	script := filepath.Join(dir, "wrapper-ffprobe")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nsleep 30\necho late\n"), 0o755); err != nil { //nolint:gosec // G306: executable bit required for the fake probe
+		t.Fatal(err)
+	}
+	shortenProbeWaitDelay(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	timer := time.AfterFunc(50*time.Millisecond, cancel)
+	defer timer.Stop()
+	started := time.Now()
+	_, err := Inspect(ctx, script, filepath.Join(dir, "input.mkv"))
+	if elapsed := time.Since(started); !errors.Is(err, context.Canceled) || elapsed > 5*time.Second {
+		t.Fatalf("err = %v after %s; want context.Canceled within the WaitDelay bound", err, elapsed)
+	}
 }
 
 // TestInspectIgnoresStderrNoise pins that warnings ffprobe prints on stderr

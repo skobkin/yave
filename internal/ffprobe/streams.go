@@ -64,8 +64,8 @@ type keyDocument struct {
 	Streams []keyStream `json:"streams"`
 }
 
-// probeWaitDelay bounds how long StreamKeys waits for the probe's I/O
-// pipes to close after ffprobe itself has exited (and how long a
+// probeWaitDelay bounds how long StreamKeys and Inspect wait for the
+// probe's I/O pipes to close after ffprobe itself has exited (and how long a
 // canceled probe gets to die). A probe configured as a wrapper — a
 // sandbox launcher, a logging shell script — may leave a descendant
 // holding the inherited output pipes long after the JSON is complete,

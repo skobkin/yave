@@ -3,6 +3,7 @@ package ffprobe
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os/exec"
@@ -96,6 +97,8 @@ type probeChapter struct {
 }
 
 // Inspect runs ffprobe and converts its JSON output into the shared media model.
+// Like StreamKeys, it waits at most probeWaitDelay for a descendant that still
+// holds the output pipes once the probe exited or was canceled.
 func Inspect(ctx context.Context, executable, inputPath string) (model.MediaInfo, error) {
 	executable = strings.TrimSpace(executable)
 	if executable == "" {
@@ -117,11 +120,15 @@ func Inspect(ctx context.Context, executable, inputPath string) (model.MediaInfo
 		"-show_chapters",
 		inputPath,
 	}
-	output, stderr, err := runProbe(exec.CommandContext(ctx, resolved, args...)) //nolint:gosec // G204: resolved via exec.LookPath
-	if err != nil {
-		if ctx.Err() != nil {
-			return model.MediaInfo{}, ctx.Err()
-		}
+	cmd := exec.CommandContext(ctx, resolved, args...) //nolint:gosec // G204: resolved via exec.LookPath
+	cmd.WaitDelay = probeWaitDelay
+	output, stderr, err := runProbe(cmd)
+	if err != nil && ctx.Err() != nil {
+		return model.MediaInfo{}, ctx.Err()
+	}
+	// ErrWaitDelay means the probe exited successfully and its JSON is
+	// complete; see StreamKeys.
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		detail := stderr
 		if detail == "" {
 			detail = err.Error()
